@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>🛡️ RestControl Pro Web</title>
+    <title>⚡ New Haven POS Pro Web</title>
+    <!-- MANIFEST PARA PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#dc2626">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
@@ -23,21 +27,29 @@
     <!-- OVERLAY PARA MÓVIL -->
     <div id="drawerOverlay" onclick="toggleMobileMenu()" class="fixed inset-0 bg-slate-900/60 z-40 hidden transition-opacity md:!hidden"></div>
 
-    <!-- HEADER / BARRA SUPERIOR -->
+    <!-- BANNER PROMOCIONAL DE DESCARGA DE LA APP -->
+    <div id="pwaBanner" class="bg-gradient-to-r from-red-600 to-amber-600 text-white px-4 py-2.5 flex items-center justify-between shrink-0 shadow-md hidden">
+        <div class="flex items-center gap-2">
+            <span class="text-xl">⚡</span>
+            <span class="text-xs md:text-sm font-bold">¡Lleva New Haven POS en tu PC o Celular! Descarga la app aquí:</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="btnInstallPwa" onclick="installPWA()" class="bg-white text-red-600 hover:bg-slate-100 font-extrabold px-3 py-1 rounded-xl text-xs shadow min-h-0 uppercase">
+                ⬇️ Descargar App
+            </button>
+            <button onclick="dismissBanner()" class="text-white/80 hover:text-white font-bold text-sm min-h-0 px-1">✕</button>
+        </div>
+    </div>
+
+    <!-- HEADER / BARRA SUPERIOR CON LOGO ORIGINAL -->
     <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex justify-between items-center shrink-0 z-30 sticky top-0 shadow-sm">
         <div class="flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center bg-slate-900 border border-slate-800 shrink-0 p-1.5 shadow-sm">
-                <!-- LOGO CORPORATIVO VECTORIAL (SVG) -->
-                <svg id="defaultLogoSvgHeader" class="w-full h-full" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M50 5 L85 20 V50 C85 70 50 92 50 92 C50 92 15 70 15 50 V20 L50 5 Z" fill="#0F172A" stroke="#DC2626" stroke-width="4"/>
-                    <path d="M42 28 V46 C42 50 44 52 47 52 V72 H53 V52 C56 52 58 50 58 46 V28" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-                    <path d="M47 28 V38 M53 28 V38" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
-                    <path d="M62 38 L45 56 H54 L38 72" stroke="#EF4444" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <img class="headerLogoImg w-full h-full object-cover hidden" src="" alt="Logo Custom">
+            <div class="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shrink-0">
+                <span class="headerLogoFallback text-lg">⚡</span>
+                <img class="headerLogoImg w-full h-full object-cover hidden" src="" alt="Logo">
             </div>
             <h1 class="text-base md:text-xl font-black text-slate-900 flex items-center gap-2 tracking-wide">
-                RestControl <span class="text-red-600 font-extrabold text-xs md:text-sm bg-red-50 px-2 py-0.5 rounded-md border border-red-200">PRO</span>
+                New Haven POS
             </h1>
         </div>
         <div class="flex items-center gap-3">
@@ -45,25 +57,35 @@
                 <span id="userBadge" class="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200"></span>
             </div>
             <!-- BOTÓN HAMBURGUESA VISIBLE ÚNICAMENTE EN MÓVILES (<768px) -->
-            <button id="btnMobileMenu" type="button" onclick="toggleMobileMenu()" class="text-slate-800 text-2xl font-bold p-1 focus:outline-none hidden md:!hidden">☰</button>
+            <button id="btnMobileMenu" onclick="toggleMobileMenu()" class="text-slate-800 text-2xl font-bold p-1 focus:outline-none hidden md:!hidden">☰</button>
         </div>
     </header>
 
-    <!-- PANTALLA DE LOGIN -->
-    <div id="loginScreen" class="flex-1 flex items-center justify-center p-4 overflow-y-auto">
+    <!-- PANTALLA DE LOGIN CON LOGO ORIGINAL -->
+    <div id="loginScreen" class="flex-1 flex flex-col items-center justify-center p-4 overflow-y-auto">
         <div class="card p-6 md:p-8 w-full max-w-md text-center">
-            <div class="w-24 h-24 rounded-2xl mx-auto mb-4 overflow-hidden flex items-center justify-center bg-slate-900 border-2 border-red-600 shadow-xl p-3">
-                <svg id="defaultLogoSvgLogin" class="w-full h-full" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M50 5 L85 20 V50 C85 70 50 92 50 92 C50 92 15 70 15 50 V20 L50 5 Z" fill="#0F172A" stroke="#DC2626" stroke-width="4"/>
-                    <path d="M42 28 V46 C42 50 44 52 47 52 V72 H53 V52 C56 52 58 50 58 46 V28" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
-                    <path d="M47 28 V38 M53 28 V38" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-                    <path d="M62 38 L45 56 H54 L38 72" stroke="#EF4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
+            <div class="w-20 h-20 rounded-2xl mx-auto mb-3 overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shadow-inner">
+                <span class="loginLogoFallback text-4xl">⚡</span>
                 <img class="loginLogoImg w-full h-full object-cover hidden" src="" alt="Logo Negocio">
             </div>
-            <h2 class="text-2xl font-black text-slate-900 mb-0.5">RestControl Pro</h2>
-            <p class="text-slate-500 text-xs mb-6 font-semibold uppercase tracking-wider">Sistema de Gestión Gastronómica</p>
-            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4 text-left">
+            <h2 class="text-2xl font-black text-slate-900 mb-1">New Haven POS</h2>
+            <p class="text-slate-500 text-xs mb-4 font-medium">Inicio de Sesión Centralizado</p>
+
+            <!-- TARJETA DESTACADA EN LOGIN PARA INSTALAR LA APP -->
+            <div id="loginPwaCard" class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-3 rounded-xl mb-5 text-left border border-slate-700 shadow-lg hidden">
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl shrink-0">⚡</span>
+                    <div class="flex-1">
+                        <div class="text-xs font-black text-red-400 uppercase">¿Quieres la App en tu equipo?</div>
+                        <div class="text-[11px] text-slate-300 font-medium">Instálala en tu PC o Celular para acceso rápido.</div>
+                    </div>
+                </div>
+                <button onclick="installPWA()" class="w-full mt-2.5 bg-red-600 hover:bg-red-700 text-white font-bold py-1.5 rounded-lg text-xs tracking-wider uppercase min-h-0">
+                    ⬇️ Descargar e Instalar App
+                </button>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4 text-left">
                 <div>
                     <label class="text-xs text-slate-600 font-bold block mb-1">Usuario</label>
                     <input type="text" id="loginUser" placeholder="Ingresa tu usuario" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-slate-900 text-sm focus:outline-none focus:border-red-500" required>
@@ -80,25 +102,21 @@
 
     <!-- CONTENIDO PRINCIPAL -->
     <div id="appScreen" class="flex-1 flex overflow-hidden hidden relative">
-        <!-- MENÚ LATERAL -->
+        <!-- MENÚ LATERAL: FIJO EN COMPUTADORAS (md:translate-x-0 md:static md:w-64) -->
         <aside id="sidebar" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col p-4 shadow-2xl md:shadow-none border-r border-slate-200 md:static md:w-64 shrink-0">
             <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center bg-slate-900 border border-slate-800 shrink-0 p-1">
-                        <svg class="w-full h-full" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M50 5 L85 20 V50 C85 70 50 92 50 92 C50 92 15 70 15 50 V20 L50 5 Z" fill="#0F172A" stroke="#DC2626" stroke-width="4"/>
-                            <path d="M42 28 V46 C42 50 44 52 47 52 V72 H53 V52 C56 52 58 50 58 46 V28" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-                            <path d="M62 38 L45 56 H54 L38 72" stroke="#EF4444" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
+                    <div class="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shrink-0">
+                        <span class="headerLogoFallback text-base">⚡</span>
                         <img class="headerLogoImg w-full h-full object-cover hidden" src="" alt="Logo">
                     </div>
-                    <span class="font-black text-slate-900 text-xs tracking-wider uppercase">RestControl Pro</span>
+                    <span class="font-black text-slate-900 text-xs tracking-wider uppercase">New Haven POS</span>
                 </div>
-                <button type="button" onclick="toggleMobileMenu()" class="text-slate-500 font-bold text-lg md:hidden">✕</button>
+                <button onclick="toggleMobileMenu()" class="text-slate-500 font-bold text-lg md:hidden">✕</button>
             </div>
             <nav id="navContainer" class="flex-1 space-y-2 overflow-y-auto"></nav>
             <div class="pt-4 border-t border-slate-100 mt-auto">
-                <button type="button" onclick="logout()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold p-3 rounded-xl text-xs flex items-center justify-center gap-2 min-h-0">
+                <button onclick="logout()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold p-3 rounded-xl text-xs flex items-center justify-center gap-2 min-h-0">
                     🚪 CERRAR SESIÓN
                 </button>
                 <div class="text-[10px] text-center text-slate-400 font-semibold mt-3">Developed by JM</div>
@@ -118,7 +136,7 @@
                         
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <input type="text" id="orderClient" placeholder="Nombre Cliente / # Mesa" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800">
-                            <button type="button" onclick="openFacturaModal()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs p-2.5 rounded-xl flex items-center justify-center gap-1 min-h-0">📄 Datos de Factura</button>
+                            <button onclick="openFacturaModal()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs p-2.5 rounded-xl flex items-center justify-center gap-1 min-h-0">📄 Datos de Factura</button>
                         </div>
                         <div id="facturaBadge" class="hidden text-xs text-emerald-600 font-bold bg-emerald-50 p-1.5 rounded-lg text-center border border-emerald-200">✅ Datos cargados</div>
 
@@ -128,7 +146,7 @@
                                 <input type="text" id="customItemDesc" placeholder="Descripción" class="w-2/3 bg-white border border-slate-300 rounded-lg p-1.5 text-xs text-slate-800">
                                 <input type="number" id="customItemPrice" placeholder="Precio $" class="w-1/3 bg-white border border-slate-300 rounded-lg p-1.5 text-xs text-slate-800">
                             </div>
-                            <button type="button" onclick="addCustomItem()" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold p-1.5 rounded-lg min-h-0">Agregar Item</button>
+                            <button onclick="addCustomItem()" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold p-1.5 rounded-lg min-h-0">Agregar Item</button>
                         </div>
 
                         <div id="cartItems" class="overflow-y-auto space-y-1.5 my-2 pr-1 min-h-[100px] max-h-[200px]"></div>
@@ -138,7 +156,7 @@
                                 <span>TOTAL:</span>
                                 <span id="cartTotal" class="text-red-600">$0.00</span>
                             </div>
-                            <button type="button" onclick="submitOrder()" class="w-full sm:w-auto sm:px-8 btn-primary p-3 rounded-xl text-sm uppercase tracking-wider">🚀 ENVIAR PEDIDO</button>
+                            <button onclick="submitOrder()" class="w-full sm:w-auto sm:px-8 btn-primary p-3 rounded-xl text-sm uppercase tracking-wider">🚀 ENVIAR PEDIDO</button>
                         </div>
                     </div>
 
@@ -153,7 +171,7 @@
                 </div>
             </section>
 
-            <!-- VISTA: CAJA -->
+            <!-- VISTA: CAJA CON DETALLE DE CONSUMO Y BOTÓN DE EDITAR -->
             <section id="viewCaja" class="hidden space-y-3">
                 <h2 class="text-lg font-black text-slate-900 uppercase">💰 Panel de Cobros y Caja</h2>
                 <div id="pendingOrders" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -169,7 +187,7 @@
             <section id="viewReportes" class="hidden space-y-4">
                 <div class="flex justify-between items-center flex-wrap gap-2">
                     <h2 class="text-lg font-black text-slate-900 uppercase">📊 Reportes y Facturación</h2>
-                    <button type="button" onclick="generarFacturaCompletaContadoraPDF()" class="w-full sm:w-auto bg-slate-900 hover:bg-black text-white px-4 py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-2">📄 Descargar PDF</button>
+                    <button onclick="generarFacturaCompletaContadoraPDF()" class="w-full sm:w-auto bg-slate-900 hover:bg-black text-white px-4 py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-2">📄 Descargar PDF</button>
                 </div>
                 <div class="card p-3 flex items-center gap-3">
                     <label class="font-bold text-xs">📅 Fecha:</label>
@@ -208,14 +226,14 @@
             <section id="viewAdmin" class="hidden space-y-4">
                 <h2 class="text-lg font-black text-slate-900 uppercase">⚙️ Configuración del Sistema</h2>
 
-                <!-- LOGO DEL NEGOCIO -->
+                <!-- APARTADO PARA SUBIR LOGO DEL NEGOCIO -->
                 <div class="card p-4 space-y-3 border-l-4 border-purple-600">
-                    <h3 class="font-black text-sm text-purple-700 uppercase">🖼️ Logo Personalizado de tu Negocio</h3>
-                    <p class="text-xs text-slate-500 font-medium">Sube tu propio logo si deseas reemplazar el logo por defecto de RestControl Pro.</p>
+                    <h3 class="font-black text-sm text-purple-700 uppercase">🖼️ Logo de tu Negocio</h3>
+                    <p class="text-xs text-slate-500 font-medium">Sube el logo aquí y se guardará en la nube para que se muestre en todos tus celulares y computadoras automáticamente.</p>
                     <div class="flex flex-wrap items-center gap-3">
                         <input type="file" id="logoFileInput" accept="image/*" class="bg-slate-50 border border-slate-300 rounded-xl p-1.5 text-xs text-slate-700">
-                        <button type="button" onclick="uploadBusinessLogo()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs">💾 Guardar Logo en la Nube</button>
-                        <button type="button" onclick="removeBusinessLogo()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs">🗑️ Quitar Logo Personalizado</button>
+                        <button onclick="uploadBusinessLogo()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs">💾 Guardar Logo en la Nube</button>
+                        <button onclick="removeBusinessLogo()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs">🗑️ Quitar Logo</button>
                     </div>
                 </div>
 
@@ -224,7 +242,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <label class="text-xs font-bold text-slate-700">Total mesas:</label>
                         <input type="number" id="qrTableCount" value="10" min="1" max="50" class="bg-slate-50 border border-slate-300 rounded-xl p-1.5 text-xs text-slate-800 w-20">
-                        <button type="button" onclick="imprimirCodigosQR()" class="bg-sky-600 text-white font-bold px-3 py-2 rounded-xl text-xs">🖨 Imprimir QR</button>
+                        <button onclick="imprimirCodigosQR()" class="bg-sky-600 text-white font-bold px-3 py-2 rounded-xl text-xs">🖨 Imprimir QR</button>
                     </div>
                 </div>
 
@@ -241,7 +259,7 @@
                             <label for="newProdSauce" class="text-slate-700 font-bold">¿Salsa / Término?</label>
                         </div>
                     </div>
-                    <button type="button" onclick="addProduct()" class="btn-primary px-4 py-2 rounded-xl text-xs w-full sm:w-auto">➕ Guardar Producto</button>
+                    <button onclick="addProduct()" class="btn-primary px-4 py-2 rounded-xl text-xs w-full sm:w-auto">➕ Guardar Producto</button>
 
                     <div class="overflow-x-auto mt-2">
                         <table class="w-full text-left text-xs">
@@ -269,7 +287,7 @@
                             <option value="admin">Administrador</option>
                         </select>
                     </div>
-                    <button type="button" onclick="addUser()" class="btn-primary px-4 py-2 rounded-xl text-xs w-full sm:w-auto">➕ Guardar Usuario</button>
+                    <button onclick="addUser()" class="btn-primary px-4 py-2 rounded-xl text-xs w-full sm:w-auto">➕ Guardar Usuario</button>
 
                     <div class="overflow-x-auto mt-2">
                         <table class="w-full text-left text-xs">
@@ -288,7 +306,7 @@
                         <h3 class="font-bold text-xs text-slate-800">📁 Secciones / Categorías</h3>
                         <div class="flex gap-2">
                             <input type="text" id="newCatName" placeholder="Nueva Sección" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl p-2 text-xs">
-                            <button type="button" onclick="addCategory()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Crear</button>
+                            <button onclick="addCategory()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Crear</button>
                         </div>
                         <ul id="catList" class="divide-y divide-slate-100 text-xs"></ul>
                     </div>
@@ -297,7 +315,7 @@
                         <h3 class="font-bold text-xs text-slate-800">🥫 Salsas y Términos</h3>
                         <div class="flex gap-2">
                             <input type="text" id="newSauceName" placeholder="Ej: BBQ, Picante" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl p-2 text-xs">
-                            <button type="button" onclick="addSauce()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Crear</button>
+                            <button onclick="addSauce()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Crear</button>
                         </div>
                         <ul id="sauceList" class="divide-y divide-slate-100 text-xs"></ul>
                     </div>
@@ -318,8 +336,8 @@
                 <div><label class="text-[11px] font-bold text-slate-600 block mb-0.5">Correo Electrónico:</label><input type="email" id="modalFactEmail" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs"></div>
             </div>
             <div class="flex gap-2 justify-end pt-2">
-                <button type="button" onclick="closeFacturaModal()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold min-h-0">Cancelar</button>
-                <button type="button" onclick="saveFacturaData()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Guardar Datos</button>
+                <button onclick="closeFacturaModal()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold min-h-0">Cancelar</button>
+                <button onclick="saveFacturaData()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Guardar Datos</button>
             </div>
         </div>
     </div>
@@ -341,8 +359,8 @@
                 <input type="text" id="modalNoteInput" placeholder="Ej: Bien crujiente" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
             </div>
             <div class="flex gap-2 justify-end pt-2">
-                <button type="button" onclick="closeSauceModal()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold min-h-0">Cancelar</button>
-                <button type="button" onclick="confirmSauceModal()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Agregar al Pedido</button>
+                <button onclick="closeSauceModal()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold min-h-0">Cancelar</button>
+                <button onclick="confirmSauceModal()" class="btn-primary px-3 py-2 rounded-xl text-xs min-h-0">Agregar al Pedido</button>
             </div>
         </div>
     </div>
@@ -352,7 +370,7 @@
         <div class="card p-4 w-full max-w-lg space-y-3 max-h-[90vh] flex flex-col">
             <div class="flex justify-between items-center border-b border-slate-100 pb-2">
                 <h3 id="editOrderTitle" class="font-black text-sm text-slate-900 uppercase">✏️ Editar Pedido #</h3>
-                <button type="button" onclick="closeEditOrderModal()" class="text-slate-400 hover:text-slate-600 font-bold text-lg min-h-0">✕</button>
+                <button onclick="closeEditOrderModal()" class="text-slate-400 hover:text-slate-600 font-bold text-lg min-h-0">✕</button>
             </div>
             
             <!-- AGREGAR NUEVO PRODUCTO AL PEDIDO -->
@@ -360,7 +378,7 @@
                 <span class="text-[11px] font-bold text-slate-700 block">➕ Agregar Producto al Pedido</span>
                 <div class="flex gap-2">
                     <select id="editAddProdSelect" class="flex-1 bg-white border border-slate-300 rounded-lg p-2 text-xs"></select>
-                    <button type="button" onclick="addProdToEditingOrder()" class="btn-primary px-3 py-2 rounded-lg text-xs min-h-0">Agregar</button>
+                    <button onclick="addProdToEditingOrder()" class="btn-primary px-3 py-2 rounded-lg text-xs min-h-0">Agregar</button>
                 </div>
             </div>
 
@@ -372,8 +390,8 @@
                     NUEVO TOTAL: <span id="editOrderTotal" class="text-red-600">$0.00</span>
                 </div>
                 <div class="flex gap-2">
-                    <button type="button" onclick="closeEditOrderModal()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold min-h-0">Cancelar</button>
-                    <button type="button" onclick="saveOrderEdits()" class="btn-primary px-4 py-2 rounded-xl text-xs min-h-0">💾 Guardar Cambios</button>
+                    <button onclick="closeEditOrderModal()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold min-h-0">Cancelar</button>
+                    <button onclick="saveOrderEdits()" class="btn-primary px-4 py-2 rounded-xl text-xs min-h-0">💾 Guardar Cambios</button>
                 </div>
             </div>
         </div>
@@ -388,6 +406,39 @@
         let tempFacturaData = null;
         let isCustomerMode = false;
         let currentGlobalLogo = null;
+
+        // LÓGICA DE INSTALACIÓN PWA
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('pwaBanner').classList.remove('hidden');
+            document.getElementById('loginPwaCard').classList.remove('hidden');
+        });
+
+        function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        document.getElementById('pwaBanner').classList.add('hidden');
+                        document.getElementById('loginPwaCard').classList.add('hidden');
+                    }
+                    deferredPrompt = null;
+                });
+            } else {
+                alert("💡 Para instalar esta app:\n- En PC: Haz clic en el ícono 'Instalar' a la derecha de la barra de direcciones.\n- En Celular: Abre el menú del navegador (3 puntos) y elige 'Agregar a la pantalla principal'.");
+            }
+        }
+
+        function dismissBanner() {
+            document.getElementById('pwaBanner').classList.add('hidden');
+        }
+
+        // Registrar Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error: ', err));
+        }
 
         // VARIABLES PARA LA EDICIÓN DE PEDIDOS
         let currentEditingOrder = null;
@@ -421,36 +472,21 @@
             }
         };
 
-        async function apiFetch(endpoint, options = {}) {
-            try {
-                const res = await fetch(API_URL + endpoint, options);
-                if (!res.ok) {
-                    throw new Error("HTTP Status: " + res.status);
-                }
-                return await res.json();
-            } catch (e) {
-                console.error("API Error (" + endpoint + "):", e);
-                return null;
-            }
-        }
-
         async function loadSavedLogo() {
             const config = await apiFetch("/config");
             if (config && config.logo_negocio) {
                 currentGlobalLogo = config.logo_negocio;
-                
-                document.getElementById("defaultLogoSvgHeader").classList.add("hidden");
-                document.getElementById("defaultLogoSvgLogin").classList.add("hidden");
-
                 document.querySelectorAll(".headerLogoImg").forEach(img => {
                     img.src = currentGlobalLogo;
                     img.classList.remove("hidden");
                 });
+                document.querySelectorAll(".headerLogoFallback").forEach(span => span.classList.add("hidden"));
 
                 document.querySelectorAll(".loginLogoImg").forEach(img => {
                     img.src = currentGlobalLogo;
                     img.classList.remove("hidden");
                 });
+                document.querySelectorAll(".loginLogoFallback").forEach(span => span.classList.add("hidden"));
             }
         }
 
@@ -468,7 +504,7 @@
 
             if (res && res.success) {
                 await loadSavedLogo();
-                alert("🎉 ¡Logo personalizado guardado exitosamente!");
+                alert("🎉 ¡Logo guardado globalmente en la base de datos! Ahora se verá en cualquier celular y computadora.");
                 fileInput.value = "";
             } else {
                 alert("Error al guardar el logo en la nube.");
@@ -476,7 +512,7 @@
         }
 
         async function removeBusinessLogo() {
-            if (!confirm("¿Deseas quitar el logo personalizado y volver al logo corporativo de RestControl Pro?")) return;
+            if (!confirm("¿Deseas quitar el logo del negocio de la base de datos?")) return;
             
             await apiFetch("/config", {
                 method: "POST",
@@ -486,53 +522,53 @@
 
             currentGlobalLogo = null;
             document.querySelectorAll(".headerLogoImg").forEach(img => img.classList.add("hidden"));
+            document.querySelectorAll(".headerLogoFallback").forEach(span => span.classList.remove("hidden"));
+
             document.querySelectorAll(".loginLogoImg").forEach(img => img.classList.add("hidden"));
+            document.querySelectorAll(".loginLogoFallback").forEach(span => span.classList.remove("hidden"));
 
-            document.getElementById("defaultLogoSvgHeader").classList.remove("hidden");
-            document.getElementById("defaultLogoSvgLogin").classList.remove("hidden");
-
-            alert("Se ha restaurado el logo corporativo de RestControl Pro.");
+            alert("Logo removido correctamente.");
         }
 
-        async function handleLogin(e) {
-            if (e) e.preventDefault();
-
-            const u = document.getElementById("loginUser").value.trim();
-            const p = document.getElementById("loginPass").value.trim();
-
+        async function apiFetch(endpoint, options = {}) {
             try {
-                const users = await apiFetch("/usuarios");
-                if (users && Array.isArray(users)) {
-                    const user = users.find(x => x.usuario === u && x.clave === p);
-                    if (user) {
-                        currentUser = user;
-                        isCustomerMode = false;
-                        document.getElementById("loginScreen").classList.add("hidden");
-                        document.getElementById("appScreen").classList.remove("hidden");
-                        document.getElementById("userInfo").classList.remove("hidden");
-                        
-                        if (window.innerWidth < 768) {
-                            document.getElementById("btnMobileMenu").classList.remove("hidden");
-                        }
-                        
-                        document.getElementById("userBadge").innerText = user.nombre + " (" + user.rol.toUpperCase() + ")";
-                        setupNavigation();
-                        return;
-                    }
-                }
-                alert("Usuario o contraseña incorrectos");
-            } catch (err) {
-                console.error("Error en login:", err);
-                alert("Ocurrió un error al intentar iniciar sesión.");
+                const res = await fetch(API_URL + endpoint, options);
+                return await res.json();
+            } catch (e) {
+                console.error("API Error:", e);
+                return null;
             }
         }
 
-        function logout() {
-            currentUser = null; 
-            cart = []; 
-            tempFacturaData = null; 
-            isCustomerMode = false;
+        async function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById("loginUser").value.trim();
+            const p = document.getElementById("loginPass").value.trim();
 
+            const users = await apiFetch("/usuarios");
+            if (users) {
+                const user = users.find(x => x.usuario === u && x.clave === p);
+                if (user) {
+                    currentUser = user;
+                    isCustomerMode = false;
+                    document.getElementById("loginScreen").classList.add("hidden");
+                    document.getElementById("appScreen").classList.remove("hidden");
+                    document.getElementById("userInfo").classList.remove("hidden");
+                    
+                    if (window.innerWidth < 768) {
+                        document.getElementById("btnMobileMenu").classList.remove("hidden");
+                    }
+                    
+                    document.getElementById("userBadge").innerText = user.nombre + " (" + user.rol.toUpperCase() + ")";
+                    setupNavigation();
+                    return;
+                }
+            }
+            alert("Usuario o contraseña incorrectos");
+        }
+
+        function logout() {
+            currentUser = null; cart = []; tempFacturaData = null; isCustomerMode = false;
             if (window.location.search) {
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
@@ -588,7 +624,6 @@
 
             allowed.forEach((v, index) => {
                 const btn = document.createElement("button");
-                btn.type = "button";
                 btn.className = "w-full text-left p-3 rounded-xl font-bold transition text-xs flex items-center gap-2 bg-slate-100 text-slate-800 hover:bg-red-600 hover:text-white";
                 btn.innerText = v.name;
                 btn.onclick = () => {
@@ -602,11 +637,9 @@
 
         function switchView(viewId) {
             ["Pedido", "Caja", "Cocina", "Reportes", "Admin"].forEach(v => {
-                const element = document.getElementById("view" + v);
-                if (element) element.classList.add("hidden");
+                document.getElementById("view" + v).classList.add("hidden");
             });
-            const target = document.getElementById("view" + viewId);
-            if (target) target.classList.remove("hidden");
+            document.getElementById("view" + viewId).classList.remove("hidden");
 
             if (viewId === "Pedido") renderCatalog();
             if (viewId === "Caja") renderCaja();
@@ -655,7 +688,7 @@
                     '<div class="font-black text-xs mb-0.5 leading-tight text-slate-900">' + p.nombre + '</div>' +
                     descHtml +
                     '<div class="text-red-600 font-black text-xs mb-1.5">$' + p.precio.toFixed(2) + '</div>' +
-                    '<button type="button" onclick="handleAddToCart(' + p.id + ', \'' + p.nombre + '\', ' + p.precio + ', ' + p.requiere_salsa + ')" class="w-full btn-primary py-1.5 px-2 rounded-lg text-xs min-h-0">Agregar +</button>' +
+                    '<button onclick="handleAddToCart(' + p.id + ', \'' + p.nombre + '\', ' + p.precio + ', ' + p.requiere_salsa + ')" class="w-full btn-primary py-1.5 px-2 rounded-lg text-xs min-h-0">Agregar +</button>' +
                 '</div>';
             }).join("");
         }
@@ -744,12 +777,12 @@
                     '</div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
                         '<div class="flex items-center bg-white border border-slate-300 rounded-md">' +
-                            '<button type="button" onclick="updateCartQuantity(' + idx + ', -1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">-</button>' +
+                            '<button onclick="updateCartQuantity(' + idx + ', -1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">-</button>' +
                             '<span class="px-1.5 font-black text-slate-900 text-xs">' + item.cantidad + '</span>' +
-                            '<button type="button" onclick="updateCartQuantity(' + idx + ', 1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">+</button>' +
+                            '<button onclick="updateCartQuantity(' + idx + ', 1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">+</button>' +
                         '</div>' +
                         '<span class="text-red-600 font-black min-w-[45px] text-right">$' + subtotal.toFixed(2) + '</span>' +
-                        '<button type="button" onclick="cart.splice(' + idx + ', 1); renderCart();" class="text-slate-400 hover:text-red-600 font-bold min-h-0 px-1">✕</button>' +
+                        '<button onclick="cart.splice(' + idx + ', 1); renderCart();" class="text-slate-400 hover:text-red-600 font-bold min-h-0 px-1">✕</button>' +
                     '</div>' +
                 '</div>';
             }).join("");
@@ -828,9 +861,9 @@
             }).join("");
 
             const ticketHTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ticket #' + orderId + '</title>' +
-                '<style>@page { size: 80mm auto; margin: 0mm; } body { font-family: "Courier New", Courier, monospace; width: 72mm; margin: 0 auto; padding: 5mm 0; color: #000; background: #fff; } .text-center { text-align: center; } .header { border-bottom: 2px dashed #000; padding-bottom: 5px; margin-bottom: 8px; } .title { font-size: 16px; font-weight: bold; margin: 0; } .subtitle { font-size: 13px; margin: 2px 0; } .reimpresion { font-size: 13px; font-weight: bold; background: #000; color: #fff; padding: 2px 4px; margin-top: 4px; display: inline-block; } .meta { font-size: 12px; margin-bottom: 6px; } .items { border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; } .footer { font-size: 11px; text-align: center; margin-top: 10px; }</style>' +
+                '<style>@page { size: 80mm auto; margin: 0mm; } body { font-family: "Courier New", Courier, monospace; width: 72mm; margin: 0 auto; padding: 5mm 0; color: #000; background: #fff; } .text-center { text-align: center; } .header { border-bottom: 2px dashed #000; padding-bottom: 5px; margin-bottom: 8px; } .title { font-size: 18px; font-weight: bold; margin: 0; } .subtitle { font-size: 14px; margin: 2px 0; } .reimpresion { font-size: 13px; font-weight: bold; background: #000; color: #fff; padding: 2px 4px; margin-top: 4px; display: inline-block; } .meta { font-size: 12px; margin-bottom: 6px; } .items { border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; } .footer { font-size: 11px; text-align: center; margin-top: 10px; }</style>' +
                 '</head><body>' +
-                '<div class="header text-center">' + logoHtml + '<div class="title">🔥 RESTCONTROL PRO 🔥</div><div class="subtitle">ORDEN #' + orderId + '</div>' +
+                '<div class="header text-center">' + logoHtml + '<div class="title">🔥 NEW HAVEN PEDIDO 🔥</div><div class="subtitle">ORDEN #' + orderId + '</div>' +
                 (esReimpresion ? '<div class="reimpresion">** REIMPRESIÓN **</div>' : '') +
                 '</div><div class="meta"><div><strong>Mesa/Cliente:</strong> ' + cliente + '</div><div><strong>Atendido por:</strong> ' + mesero + '</div><div><strong>Fecha:</strong> ' + fechaHora + '</div></div>' +
                 '<div class="items"><div style="font-size:12px; border-bottom:1px solid #000; padding-bottom:2px; margin-bottom:4px;"><strong>CANT. DESCRIPCIÓN</strong></div>' + itemsHtml + '</div>' +
@@ -856,6 +889,7 @@
             container.innerHTML = pending.map(p => {
                 const itemsList = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
                 
+                // Generar lista detallada de consumo
                 const itemsDetailHtml = itemsList.map(i => {
                     const qty = i.cantidad || 1;
                     const sub = i.precio * qty;
@@ -894,14 +928,15 @@
                     '</select>' +
 
                     '<div class="grid grid-cols-3 gap-1.5 pt-1">' +
-                        '<button type="button" onclick="reimprimirPedidoPorId(' + p.id + ')" class="bg-slate-200 hover:bg-slate-300 font-bold py-2 rounded-xl text-xs text-slate-800 min-h-0">🖨 Ticket</button>' +
-                        '<button type="button" onclick="openEditOrderModal(' + p.id + ')" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 rounded-xl text-xs min-h-0">✏️ Editar</button>' +
-                        '<button type="button" onclick="processPayment(' + p.id + ')" class="btn-primary py-2 rounded-xl text-xs min-h-0">💵 COBRAR</button>' +
+                        '<button onclick="reimprimirPedidoPorId(' + p.id + ')" class="bg-slate-200 hover:bg-slate-300 font-bold py-2 rounded-xl text-xs text-slate-800 min-h-0">🖨 Ticket</button>' +
+                        '<button onclick="openEditOrderModal(' + p.id + ')" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 rounded-xl text-xs min-h-0">✏️ Editar</button>' +
+                        '<button onclick="processPayment(' + p.id + ')" class="btn-primary py-2 rounded-xl text-xs min-h-0">💵 COBRAR</button>' +
                     '</div>' +
                 '</div>';
             }).join("");
         }
 
+        // FUNCIONES DE EDICIÓN DE PEDIDO
         async function openEditOrderModal(orderId) {
             const orders = await apiFetch("/pedidos") || [];
             currentEditingOrder = orders.find(x => x.id === orderId);
@@ -942,12 +977,12 @@
                     '</div>' +
                     '<div class="flex items-center gap-2 shrink-0">' +
                         '<div class="flex items-center bg-white border border-slate-300 rounded-lg">' +
-                            '<button type="button" onclick="updateEditItemQty(' + idx + ', -1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">-</button>' +
+                            '<button onclick="updateEditItemQty(' + idx + ', -1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">-</button>' +
                             '<span class="px-2 font-black text-slate-900 text-xs">' + (item.cantidad || 1) + '</span>' +
-                            '<button type="button" onclick="updateEditItemQty(' + idx + ', 1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">+</button>' +
+                            '<button onclick="updateEditItemQty(' + idx + ', 1)" class="px-2 py-0.5 font-bold text-slate-600 hover:bg-slate-100 text-xs min-h-0">+</button>' +
                         '</div>' +
                         '<span class="text-red-600 font-black min-w-[50px] text-right">$' + subtotal.toFixed(2) + '</span>' +
-                        '<button type="button" onclick="currentEditingItems.splice(' + idx + ', 1); renderEditOrderItems();" class="text-slate-400 hover:text-red-600 font-bold min-h-0 px-1 text-sm">✕</button>' +
+                        '<button onclick="currentEditingItems.splice(' + idx + ', 1); renderEditOrderItems();" class="text-slate-400 hover:text-red-600 font-bold min-h-0 px-1 text-sm">✕</button>' +
                     '</div>' +
                 '</div>';
             }).join("");
@@ -1021,15 +1056,15 @@
             const pending = orders.filter(p => p.estado === "pendiente");
 
             container.innerHTML = pending.map(p => {
-                const items = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const items = JSON.parse(p.items);
                 return '<div class="card p-3 border-l-4 border-orange-500 space-y-2">' +
                     '<div class="font-black text-orange-600 text-sm">Orden #' + p.id + ' - ' + p.cliente + '</div>' +
                     '<ul class="text-xs space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200 font-medium">' +
                         items.map(i => '<li>• ' + (i.cantidad || 1) + 'x ' + i.nombre + '</li>').join("") +
                     '</ul>' +
                     '<div class="flex gap-2">' +
-                        '<button type="button" onclick="reimprimirPedidoPorId(' + p.id + ')" class="w-1/3 bg-slate-200 hover:bg-slate-300 font-bold py-2 rounded-xl text-xs text-slate-800 min-h-0">🖨 Ticket</button>' +
-                        '<button type="button" onclick="markKitchenReady(' + p.id + ')" class="w-2/3 bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 rounded-xl text-xs min-h-0">✔ LISTO</button>' +
+                        '<button onclick="reimprimirPedidoPorId(' + p.id + ')" class="w-1/3 bg-slate-200 hover:bg-slate-300 font-bold py-2 rounded-xl text-xs text-slate-800 min-h-0">🖨 Ticket</button>' +
+                        '<button onclick="markKitchenReady(' + p.id + ')" class="w-2/3 bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 rounded-xl text-xs min-h-0">✔ LISTO</button>' +
                     '</div>' +
                 '</div>';
             }).join("");
@@ -1066,7 +1101,7 @@
             }).join("") : '<div class="text-slate-400 text-xs">Sin ventas registradas</div>';
 
             document.getElementById("reportTableBody").innerHTML = orders.map(p => {
-                const itemsObj = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const itemsObj = JSON.parse(p.items);
                 const itemsFormatted = itemsObj.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
 
                 return '<tr>' +
@@ -1082,7 +1117,7 @@
                     '<td class="p-2">' + p.metodo_pago + '</td>' +
                     '<td class="p-2 font-black text-emerald-600">$' + p.total.toFixed(2) + '</td>' +
                     '<td class="p-2"><span class="px-2 py-0.5 text-[10px] rounded-full font-bold ' + (p.estado === 'cobrado' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700') + '">' + p.estado + '</span></td>' +
-                    '<td class="p-2"><button type="button" onclick="reimprimirPedidoPorId(' + p.id + ')" class="bg-slate-200 text-slate-800 text-[11px] px-2 py-1 rounded-lg font-bold min-h-0">🖨 Ticket</button></td>' +
+                    '<td class="p-2"><button onclick="reimprimirPedidoPorId(' + p.id + ')" class="bg-slate-200 text-slate-800 text-[11px] px-2 py-1 rounded-lg font-bold min-h-0">🖨 Ticket</button></td>' +
                 '</tr>';
             }).join("");
         }
@@ -1100,7 +1135,7 @@
 
             doc.setFontSize(18);
             doc.setTextColor(220, 38, 38);
-            doc.text("🛡️ RestControl Pro - Reporte de Facturación", 14, 15);
+            doc.text("⚡ New Haven POS Pro - Reporte de Facturación (Contabilidad)", 14, 15);
 
             doc.setFontSize(10);
             doc.setTextColor(100);
@@ -1110,7 +1145,7 @@
             let totalVentas = 0;
             const rows = conFactura.map(p => {
                 totalVentas += p.total;
-                const itemsObj = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const itemsObj = JSON.parse(p.items);
                 const itemsText = itemsObj.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
 
                 return [
@@ -1122,7 +1157,7 @@
 
             doc.autoTable({
                 startY: 28,
-                head: [['ID', 'Fecha/Hora', 'Razón Social', 'RUC/CI', 'Dirección', 'Teléfono', 'Correo', 'Detalle Pedido', 'Forma Pago', 'Total']],
+                head: [['ID', 'Fecha/Hora', 'Razón Social', 'RUC/CI', 'Dirección', 'Teléfono', 'Correo', 'Detalle Pedido (Agrupado)', 'Forma Pago', 'Total']],
                 body: rows,
                 styles: { fontSize: 8, cellPadding: 2 },
                 headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
@@ -1135,7 +1170,7 @@
             doc.text("Total Facturas Registradas: " + conFactura.length, 14, finalY);
             doc.text("Monto Total Facturado: $" + totalVentas.toFixed(2), 14, finalY + 6);
 
-            doc.save("RestControl_Pro_Facturacion_" + (dateVal || 'General') + ".pdf");
+            doc.save("Reporte_Facturacion_Contadora_" + (dateVal || 'General') + ".pdf");
         }
 
         function renderAdminConfig() {
@@ -1157,14 +1192,14 @@
             for (let i = 1; i <= count; i++) {
                 qrCards += '<div style="border: 2px solid #0f172a; border-radius: 12px; padding: 15px; text-align: center; background: #fff; page-break-inside: avoid; display: flex; flex-direction: column; align-items: center; justify-content: center;">' +
                     logoHtml +
-                    '<h2 style="margin: 0 0 3px 0; color: #dc2626; font-size: 16px; font-weight: 900;">🛡️ RESTCONTROL PRO</h2>' +
+                    '<h2 style="margin: 0 0 3px 0; color: #dc2626; font-size: 16px; font-weight: 900;">⚡ NEW HAVEN POS</h2>' +
                     '<h1 style="margin: 0 0 8px 0; color: #0f172a; font-size: 22px; font-weight: 900;">MESA ' + i + '</h1>' +
                     '<div id="qr_' + i + '" style="margin: 5px auto; display: flex; justify-content: center;"></div>' +
                     '<p style="margin: 8px 0 0 0; font-size: 11px; font-weight: 700; color: #475569;">📷 Escanea para ver el menú y hacer tu pedido</p>' +
                 '</div>';
             }
 
-            const htmlContent = '<!DOCTYPE html><html><head><title>Impresión QR - RestControl Pro</title>' +
+            const htmlContent = '<!DOCTYPE html><html><head><title>Impresión de Códigos QR para Mesas</title>' +
                 '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>' +
                 '<style>@page { size: A4; margin: 10mm; } body { font-family: system-ui, sans-serif; background: #fff; margin: 0; padding: 10px; } .grid-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }</style>' +
                 '</head><body>' +
@@ -1194,7 +1229,7 @@
                     '<td class="p-2 text-red-600 font-black">$' + p.precio.toFixed(2) + '</td>' +
                     '<td class="p-2"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold">' + p.categoria + '</span></td>' +
                     '<td class="p-2">' + (p.requiere_salsa ? '✅ Sí' : '❌ No') + '</td>' +
-                    '<td class="p-2"><button type="button" onclick="deleteProduct(' + p.id + ')" class="text-red-600 hover:underline font-bold text-xs min-h-0">Eliminar</button></td>' +
+                    '<td class="p-2"><button onclick="deleteProduct(' + p.id + ')" class="text-red-600 hover:underline font-bold text-xs min-h-0">Eliminar</button></td>' +
                 '</tr>';
             }).join("");
         }
@@ -1250,8 +1285,8 @@
                     '<td class="p-2 font-mono text-red-600 font-bold">' + u.usuario + '</td>' +
                     '<td class="p-2"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold uppercase">' + u.rol + '</span></td>' +
                     '<td class="p-2 flex items-center gap-1.5">' +
-                        '<button type="button" onclick="changeUserPassword(\'' + u.usuario + '\', \'' + u.nombre + '\', \'' + u.rol + '\')" class="text-sky-600 font-bold text-xs min-h-0 bg-sky-50 px-2 py-1 rounded-lg border border-sky-200">🔑 Clave</button>' +
-                        '<button type="button" onclick="deleteUser(\'' + u.usuario + '\')" class="text-red-600 font-bold text-xs min-h-0 px-1">Eliminar</button>' +
+                        '<button onclick="changeUserPassword(\'' + u.usuario + '\', \'' + u.nombre + '\', \'' + u.rol + '\')" class="text-sky-600 font-bold text-xs min-h-0 bg-sky-50 px-2 py-1 rounded-lg border border-sky-200">🔑 Clave</button>' +
+                        '<button onclick="deleteUser(\'' + u.usuario + '\')" class="text-red-600 font-bold text-xs min-h-0 px-1">Eliminar</button>' +
                     '</td>' +
                 '</tr>';
             }).join("");
@@ -1304,7 +1339,7 @@
             list.innerHTML = cats.map(c => {
                 return '<li class="py-2 flex justify-between items-center font-medium">' +
                     '<span>' + c.nombre + '</span>' +
-                    '<button type="button" onclick="deleteCategory(' + c.id + ')" class="text-red-600 font-bold text-xs min-h-0">Eliminar</button>' +
+                    '<button onclick="deleteCategory(' + c.id + ')" class="text-red-600 font-bold text-xs min-h-0">Eliminar</button>' +
                 '</li>';
             }).join("");
         }
@@ -1337,7 +1372,7 @@
             list.innerHTML = sauces.map(s => {
                 return '<li class="py-2 flex justify-between items-center font-medium">' +
                     '<span>' + s.nombre + '</span>' +
-                    '<button type="button" onclick="deleteSauce(' + s.id + ')" class="text-red-600 font-bold text-xs min-h-0">Eliminar</button>' +
+                    '<button onclick="deleteSauce(' + s.id + ')" class="text-red-600 font-bold text-xs min-h-0">Eliminar</button>' +
                 '</li>';
             }).join("");
         }
