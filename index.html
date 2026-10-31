@@ -100,7 +100,6 @@
 
     <!-- CONTENIDO PRINCIPAL -->
     <div id="appScreen" class="flex-1 flex overflow-hidden hidden relative">
-        <!-- MENÚ LATERAL -->
         <aside id="sidebar" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col p-4 shadow-2xl md:shadow-none border-r border-slate-200 md:static md:w-64 shrink-0">
             <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2">
@@ -233,14 +232,16 @@
                 </div>
 
                 <div class="card p-4 space-y-3 border-l-4 border-sky-500">
-                    <h3 class="font-black text-sm text-sky-600 uppercase">📱 Códigos QR para Mesas</h3>
+                    <h3 class="font-black text-sm text-sky-600 uppercase">📱 Códigos QR y Carta Menú</h3>
                     <div class="flex flex-wrap items-center gap-2">
                         <label class="text-xs font-bold text-slate-700">Total mesas:</label>
                         <input type="number" id="qrTableCount" value="10" min="1" max="50" class="bg-slate-50 border border-slate-300 rounded-xl p-1.5 text-xs text-slate-800 w-20">
                         <button onclick="imprimirCodigosQR()" class="bg-sky-600 text-white font-bold px-3 py-2 rounded-xl text-xs">🖨 Imprimir QR</button>
+                        <button onclick="imprimirMenuCompleto()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5">📋 Imprimir Carta / Menú</button>
                     </div>
                 </div>
 
+                <!-- GESTIÓN DE PRODUCTOS -->
                 <div class="card p-4 space-y-3 border-l-4 border-red-500">
                     <h3 class="font-black text-sm text-red-600 uppercase">🍔 Gestión de Productos</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
@@ -317,6 +318,47 @@
                 </div>
             </section>
         </main>
+    </div>
+
+    <!-- MODAL EDITAR PRODUCTO EXISTENTE -->
+    <div id="editProductModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
+        <div class="card p-4 w-full max-w-md space-y-3 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                <h3 class="font-black text-sm text-red-600 uppercase">✏️ Editar Producto</h3>
+                <button onclick="closeEditProductModal()" class="text-slate-400 hover:text-slate-600 font-bold text-lg min-h-0">✕</button>
+            </div>
+            <input type="hidden" id="editProdId">
+            <div class="space-y-2 text-left">
+                <div>
+                    <label class="text-[11px] font-bold text-slate-600 block mb-0.5">Nombre del Producto:</label>
+                    <input type="text" id="editProdName" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-600 block mb-0.5">Detalle / Contenido:</label>
+                    <input type="text" id="editProdDesc" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-600 block mb-0.5">Precio ($):</label>
+                    <input type="number" step="0.01" id="editProdPrice" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-600 block mb-0.5">Sección / Categoría:</label>
+                    <select id="editProdCategory" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs"></select>
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-600 block mb-0.5">Cambiar Foto (Opcional):</label>
+                    <input type="file" id="editProdImage" accept="image/*" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 text-xs">
+                </div>
+                <div class="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs">
+                    <input type="checkbox" id="editProdSauce" class="rounded text-red-600">
+                    <label for="editProdSauce" class="text-slate-700 font-bold">¿Requiere Salsa / Término?</label>
+                </div>
+            </div>
+            <div class="flex gap-2 justify-end pt-2 border-t border-slate-100">
+                <button onclick="closeEditProductModal()" class="bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl text-xs font-bold min-h-0">Cancelar</button>
+                <button onclick="saveProductEdits()" class="btn-primary px-4 py-2 rounded-xl text-xs min-h-0">💾 Guardar Cambios</button>
+            </div>
+        </div>
     </div>
 
     <!-- MODAL DATOS FACTURA -->
@@ -432,12 +474,12 @@
             navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error: ', err));
         }
 
-        // VARIABLES PARA LA EDICIÓN DE PEDIDOS
+        // VARIABLES PARA LA EDICIÓN DE PEDIDOS Y PRODUCTOS
         let currentEditingOrder = null;
         let currentEditingItems = [];
         let allProductsCache = [];
+        let currentEditingProductObj = null;
 
-        // FUNCIÓN DE CONSOLIDACIÓN DE ITEMS REPETIDOS
         function consolidarItems(items) {
             if (!items || !Array.isArray(items)) return [];
             const mapa = {};
@@ -996,7 +1038,7 @@
             }).join("");
         }
 
-        // FUNCIONES DE EDICIÓN DE PEDIDO
+        // EDICIÓN DE PEDIDO
         async function openEditOrderModal(orderId) {
             const orders = await apiFetch("/pedidos") || [];
             currentEditingOrder = orders.find(x => x.id === orderId);
@@ -1112,7 +1154,6 @@
             renderCaja();
         }
 
-        // NUEVA FUNCIÓN: ANULAR / ELIMINAR COBRO REALIZADO
         async function anularCobro(orderId) {
             if (!confirm("¿Deseas anular/eliminar este cobro? Se descontará del reporte de ventas de la contadora.")) return;
 
@@ -1166,7 +1207,6 @@
             let orders = await apiFetch("/pedidos") || [];
             if(dateVal) orders = orders.filter(p => p.fecha_hora.startsWith(dateVal));
 
-            // Solo los cobrados suman al total
             const cobrados = orders.filter(p => p.estado === "cobrado");
             const totalVentas = cobrados.reduce((acc, p) => acc + p.total, 0);
 
@@ -1209,7 +1249,6 @@
             }).join("");
         }
 
-        // GENERADOR DE FACTURA / REPORTE PDF CONTADORA
         async function generarFacturaCompletaContadoraPDF() {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -1218,7 +1257,6 @@
             let orders = await apiFetch("/pedidos") || [];
             if(dateVal) orders = orders.filter(p => p.fecha_hora.startsWith(dateVal));
 
-            // Se excluyen pedidos anulados
             const conFactura = orders.filter(p => p.estado === "cobrado" && p.fact_ruc && p.fact_ruc !== "Consumidor Final");
             if (conFactura.length === 0) return alert("No existen ventas cobradas con datos de facturación.");
 
@@ -1270,6 +1308,103 @@
             renderProductsTable();
         }
 
+        async function imprimirMenuCompleto() {
+            const cats = await apiFetch("/categorias") || [];
+            const prods = await apiFetch("/productos") || [];
+
+            if (!prods.length) return alert("No hay productos registrados para imprimir.");
+
+            const printWin = window.open('', '_blank', 'width=900,height=1000');
+            if (!printWin) return alert("Permite las ventanas emergentes para ver el menú.");
+
+            const logoHtml = currentGlobalLogo 
+                ? `<img src="${currentGlobalLogo}" style="max-height: 70px; margin: 0 auto 8px auto; display: block; object-fit: contain;">` 
+                : '<div style="font-size: 32px; margin-bottom: 4px;">⚡</div>';
+
+            let sectionsHtml = '';
+            cats.forEach(c => {
+                const itemsCat = prods.filter(p => p.categoria === c.nombre);
+                if (itemsCat.length > 0) {
+                    sectionsHtml += `
+                        <div class="menu-section">
+                            <h2 class="section-title">${c.nombre.toUpperCase()}</h2>
+                            <div class="items-grid">
+                                ${itemsCat.map(p => `
+                                    <div class="item-card">
+                                        <div class="item-header">
+                                            <span class="item-name">${p.nombre}</span>
+                                            <span class="item-price">$${Number(p.precio).toFixed(2)}</span>
+                                        </div>
+                                        ${p.descripcion ? `<p class="item-desc">${p.descripcion}</p>` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            const sinCat = prods.filter(p => !cats.some(c => c.nombre === p.categoria));
+            if (sinCat.length > 0) {
+                sectionsHtml += `
+                    <div class="menu-section">
+                        <h2 class="section-title">OTROS</h2>
+                        <div class="items-grid">
+                            ${sinCat.map(p => `
+                                <div class="item-card">
+                                    <div class="item-header">
+                                        <span class="item-name">${p.nombre}</span>
+                                        <span class="item-price">$${Number(p.precio).toFixed(2)}</span>
+                                    </div>
+                                    ${p.descripcion ? `<p class="item-desc">${p.descripcion}</p>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const docContent = `
+                <!DOCTYPE html>
+                <html lang="es">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Carta Menú - New Haven POS</title>
+                    <style>
+                        @page { size: A4; margin: 12mm 15mm; }
+                        body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 0; padding: 0; }
+                        .menu-header { text-align: center; border-bottom: 2px solid #dc2626; padding-bottom: 12px; margin-bottom: 18px; }
+                        .business-title { font-size: 24px; font-weight: 900; margin: 4px 0 2px 0; }
+                        .menu-subtitle { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: #dc2626; font-weight: 800; margin: 0; }
+                        .menu-section { margin-bottom: 20px; break-inside: avoid; }
+                        .section-title { font-size: 13px; font-weight: 900; color: #fff; background-color: #0f172a; padding: 4px 10px; border-radius: 6px; letter-spacing: 1px; margin: 0 0 10px 0; display: inline-block; }
+                        .items-grid { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 24px; row-gap: 12px; }
+                        .item-card { break-inside: avoid; border-bottom: 1px dotted #cbd5e1; padding-bottom: 4px; }
+                        .item-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+                        .item-name { font-size: 13px; font-weight: 800; color: #0f172a; }
+                        .item-price { font-size: 13px; font-weight: 900; color: #dc2626; white-space: nowrap; }
+                        .item-desc { font-size: 10px; color: #64748b; margin: 2px 0 0 0; line-height: 1.3; }
+                        .menu-footer { text-align: center; font-size: 9px; color: #94a3b8; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+                    </style>
+                </head>
+                <body>
+                    <div class="menu-header">
+                        ${logoHtml}
+                        <h1 class="business-title">MENÚ & CARTA</h1>
+                        <p class="menu-subtitle">New Haven POS</p>
+                    </div>
+                    ${sectionsHtml}
+                    <div class="menu-footer">¡Gracias por su visita! • Precios incluyen impuestos</div>
+                    <script>window.onload = function() { window.focus(); window.print(); };<\/script>
+                </body>
+                </html>
+            `;
+
+            printWin.document.open();
+            printWin.document.write(docContent);
+            printWin.document.close();
+        }
+
         function imprimirCodigosQR() {
             const count = parseInt(document.getElementById("qrTableCount").value) || 10;
             const baseUrl = window.location.origin + window.location.pathname;
@@ -1319,9 +1454,80 @@
                     '<td class="p-2 text-red-600 font-black">$' + p.precio.toFixed(2) + '</td>' +
                     '<td class="p-2"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold">' + p.categoria + '</span></td>' +
                     '<td class="p-2">' + (p.requiere_salsa ? '✅ Sí' : '❌ No') + '</td>' +
-                    '<td class="p-2"><button onclick="deleteProduct(' + p.id + ')" class="text-red-600 hover:underline font-bold text-xs min-h-0">Eliminar</button></td>' +
+                    '<td class="p-2 flex items-center gap-1.5">' +
+                        '<button onclick="openEditProductModal(' + p.id + ')" class="text-sky-600 font-bold text-xs bg-sky-50 px-2 py-1 rounded-lg border border-sky-200 hover:bg-sky-100 min-h-0">✏️ Editar</button>' +
+                        '<button onclick="deleteProduct(' + p.id + ')" class="text-red-600 hover:underline font-bold text-xs min-h-0">Eliminar</button>' +
+                    '</td>' +
                 '</tr>';
             }).join("");
+        }
+
+        // FUNCIONES DE EDICIÓN DE PRODUCTOS
+        async function openEditProductModal(productId) {
+            currentEditingProductObj = allProductsCache.find(p => p.id === productId);
+            if (!currentEditingProductObj) return alert("No se encontró el producto.");
+
+            const cats = await apiFetch("/categorias") || [];
+            const catSelect = document.getElementById("editProdCategory");
+            catSelect.innerHTML = cats.map(c => `<option value="${c.nombre}">${c.nombre}</option>`).join("");
+
+            document.getElementById("editProdId").value = currentEditingProductObj.id;
+            document.getElementById("editProdName").value = currentEditingProductObj.nombre;
+            document.getElementById("editProdDesc").value = currentEditingProductObj.descripcion || "";
+            document.getElementById("editProdPrice").value = currentEditingProductObj.precio;
+            document.getElementById("editProdCategory").value = currentEditingProductObj.categoria;
+            document.getElementById("editProdSauce").checked = Boolean(currentEditingProductObj.requiere_salsa);
+            document.getElementById("editProdImage").value = "";
+
+            document.getElementById("editProductModal").classList.remove("hidden");
+        }
+
+        function closeEditProductModal() {
+            document.getElementById("editProductModal").classList.add("hidden");
+            currentEditingProductObj = null;
+        }
+
+        async function saveProductEdits() {
+            const id = document.getElementById("editProdId").value;
+            const name = document.getElementById("editProdName").value.trim();
+            const desc = document.getElementById("editProdDesc").value.trim();
+            const price = parseFloat(document.getElementById("editProdPrice").value);
+            const category = document.getElementById("editProdCategory").value;
+            const requiresSauce = document.getElementById("editProdSauce").checked;
+            const imageFile = document.getElementById("editProdImage").files[0];
+
+            if (!name || isNaN(price) || price <= 0 || !category) {
+                return alert("Ingresa un nombre, precio válido y categoría.");
+            }
+
+            let imageBase64 = currentEditingProductObj.imagen || "";
+            if (imageFile) {
+                imageBase64 = await convertFileToBase64(imageFile);
+            }
+
+            const res = await apiFetch("/productos/" + id, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    nombre: name,
+                    descripcion: desc,
+                    precio: price,
+                    categoria: category,
+                    requiere_salsa: requiresSauce,
+                    imagen: imageBase64
+                })
+            });
+
+            if (res && res.success) {
+                alert("✅ Producto actualizado correctamente.");
+                closeEditProductModal();
+                renderProductsTable();
+                if (!document.getElementById("viewPedido").classList.contains("hidden")) {
+                    renderCatalog();
+                }
+            } else {
+                alert("Error al actualizar el producto.");
+            }
         }
 
         async function addProduct() {
