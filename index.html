@@ -24,10 +24,10 @@
 </head>
 <body class="min-h-screen flex flex-col relative bg-slate-100 text-slate-800">
 
-    <!-- OVERLAY PARA MÓVIL (CIERRA EL MENÚ AL TOCAR EL FONDO OSCURO) -->
+    <!-- OVERLAY PARA MÓVIL -->
     <div id="drawerOverlay" onclick="toggleMobileMenu(true)" class="fixed inset-0 bg-slate-900/60 z-40 hidden transition-opacity md:!hidden"></div>
 
-    <!-- BANNER PROMOCIONAL DE DESCARGA DE LA APP -->
+    <!-- BANNER PROMOCIONAL PWA -->
     <div id="pwaBanner" class="bg-gradient-to-r from-red-600 to-amber-600 text-white px-4 py-2.5 flex items-center justify-between shrink-0 shadow-md hidden">
         <div class="flex items-center gap-2">
             <span class="text-xl">⚡</span>
@@ -41,7 +41,7 @@
         </div>
     </div>
 
-    <!-- HEADER / BARRA SUPERIOR -->
+    <!-- HEADER SUPERIOR -->
     <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex justify-between items-center shrink-0 z-30 sticky top-0 shadow-sm">
         <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shrink-0">
@@ -56,12 +56,11 @@
             <div id="userInfo" class="hidden">
                 <span id="userBadge" class="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200"></span>
             </div>
-            <!-- BOTÓN HAMBURGUESA SOLO EN PANTALLAS MÓVILES (<768px) -->
             <button id="btnMobileMenu" onclick="toggleMobileMenu()" class="text-slate-800 text-2xl font-bold p-1 focus:outline-none hidden md:!hidden">☰</button>
         </div>
     </header>
 
-    <!-- PANTALLA DE LOGIN -->
+    <!-- PANTALLA LOGIN -->
     <div id="loginScreen" class="flex-1 flex flex-col items-center justify-center p-4 overflow-y-auto">
         <div class="card p-6 md:p-8 w-full max-w-md text-center">
             <div class="w-20 h-20 rounded-2xl mx-auto mb-3 overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shadow-inner">
@@ -71,7 +70,6 @@
             <h2 class="text-2xl font-black text-slate-900 mb-1">New Haven POS</h2>
             <p class="text-slate-500 text-xs mb-4 font-medium">Inicio de Sesión Centralizado</p>
 
-            <!-- TARJETA DESTACADA EN LOGIN PARA INSTALAR LA APP -->
             <div id="loginPwaCard" class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-3 rounded-xl mb-5 text-left border border-slate-700 shadow-lg hidden">
                 <div class="flex items-center gap-3">
                     <span class="text-2xl shrink-0">⚡</span>
@@ -102,7 +100,7 @@
 
     <!-- CONTENIDO PRINCIPAL -->
     <div id="appScreen" class="flex-1 flex overflow-hidden hidden relative">
-        <!-- MENÚ LATERAL: FIJO EN COMPUTADORAS (md:translate-x-0 md:static md:w-64), DESPLEGABLE EN MÓVIL -->
+        <!-- MENÚ LATERAL -->
         <aside id="sidebar" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col p-4 shadow-2xl md:shadow-none border-r border-slate-200 md:static md:w-64 shrink-0">
             <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2">
@@ -127,7 +125,6 @@
             <!-- VISTA: TOMAR PEDIDO -->
             <section id="viewPedido" class="hidden space-y-4">
                 <div class="flex flex-col gap-4">
-                    <!-- CARRITO Y RESUMEN -->
                     <div class="card p-4 flex flex-col space-y-3">
                         <h3 class="font-black text-sm md:text-base flex justify-between items-center text-slate-900 uppercase">
                             <span id="orderTitle">Orden del Cliente</span>
@@ -160,7 +157,6 @@
                         </div>
                     </div>
 
-                    <!-- MENÚ DE PRODUCTOS -->
                     <div class="space-y-3">
                         <div class="card p-3 flex items-center gap-2">
                             <label class="font-bold text-xs shrink-0 text-slate-700">📁 Sección:</label>
@@ -171,7 +167,7 @@
                 </div>
             </section>
 
-            <!-- VISTA: CAJA CON DETALLE DE CONSUMO Y BOTÓN DE EDITAR -->
+            <!-- VISTA: CAJA -->
             <section id="viewCaja" class="hidden space-y-3">
                 <h2 class="text-lg font-black text-slate-900 uppercase">💰 Panel de Cobros y Caja</h2>
                 <div id="pendingOrders" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -213,7 +209,7 @@
                         <table class="w-full text-left text-xs">
                             <thead class="bg-slate-100 text-slate-600 font-bold">
                                 <tr>
-                                    <th class="p-2">ID</th><th class="p-2">Fecha</th><th class="p-2">Usuario</th><th class="p-2">Razón Social</th><th class="p-2">RUC/CI</th><th class="p-2">Dirección</th><th class="p-2">Telf</th><th class="p-2">Email</th><th class="p-2 min-w-[120px]">Detalle</th><th class="p-2">Pago</th><th class="p-2">Total</th><th class="p-2">Estado</th><th class="p-2">Acción</th>
+                                    <th class="p-2">ID</th><th class="p-2">Fecha</th><th class="p-2">Usuario</th><th class="p-2">Razón Social</th><th class="p-2">RUC/CI</th><th class="p-2">Dirección</th><th class="p-2">Telf</th><th class="p-2">Email</th><th class="p-2 min-w-[120px]">Detalle Agrupado</th><th class="p-2">Pago</th><th class="p-2">Total</th><th class="p-2">Estado</th><th class="p-2">Acción</th>
                                 </tr>
                             </thead>
                             <tbody id="reportTableBody" class="divide-y divide-slate-100"></tbody>
@@ -226,7 +222,6 @@
             <section id="viewAdmin" class="hidden space-y-4">
                 <h2 class="text-lg font-black text-slate-900 uppercase">⚙️ Configuración del Sistema</h2>
 
-                <!-- APARTADO PARA SUBIR LOGO DEL NEGOCIO -->
                 <div class="card p-4 space-y-3 border-l-4 border-purple-600">
                     <h3 class="font-black text-sm text-purple-700 uppercase">🖼️ Logo de tu Negocio</h3>
                     <p class="text-xs text-slate-500 font-medium">Sube el logo aquí y se guardará en la nube para que se muestre en todos tus celulares y computadoras automáticamente.</p>
@@ -324,7 +319,7 @@
         </main>
     </div>
 
-    <!-- MODAL DE DATOS DE FACTURA -->
+    <!-- MODAL DATOS FACTURA -->
     <div id="facturaModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
         <div class="card p-4 w-full max-w-md space-y-3 max-h-[90vh] overflow-y-auto">
             <h3 class="font-black text-sm text-sky-600 uppercase">📄 Datos de Facturación</h3>
@@ -342,7 +337,7 @@
         </div>
     </div>
 
-    <!-- MODAL DE SALSAS -->
+    <!-- MODAL SALSAS -->
     <div id="sauceModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
         <div class="card p-4 w-full max-w-md space-y-3">
             <h3 id="modalTitle" class="font-black text-sm text-slate-900 uppercase"></h3>
@@ -365,7 +360,7 @@
         </div>
     </div>
 
-    <!-- MODAL DE EDICIÓN DE PEDIDO ANTES DE COBRAR -->
+    <!-- MODAL DE EDICIÓN DE PEDIDO -->
     <div id="editOrderModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
         <div class="card p-4 w-full max-w-lg space-y-3 max-h-[90vh] flex flex-col">
             <div class="flex justify-between items-center border-b border-slate-100 pb-2">
@@ -373,7 +368,6 @@
                 <button onclick="closeEditOrderModal()" class="text-slate-400 hover:text-slate-600 font-bold text-lg min-h-0">✕</button>
             </div>
             
-            <!-- AGREGAR NUEVO PRODUCTO AL PEDIDO -->
             <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
                 <span class="text-[11px] font-bold text-slate-700 block">➕ Agregar Producto al Pedido</span>
                 <div class="flex gap-2">
@@ -382,7 +376,6 @@
                 </div>
             </div>
 
-            <!-- LISTA DE PRODUCTOS DEL PEDIDO EDITABLE -->
             <div id="editOrderItemsList" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[150px]"></div>
 
             <div class="border-t border-slate-200 pt-3 flex justify-between items-center">
@@ -407,7 +400,7 @@
         let isCustomerMode = false;
         let currentGlobalLogo = null;
 
-        // LÓGICA DE INSTALACIÓN PWA
+        // INSTALACIÓN PWA
         let deferredPrompt;
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
@@ -435,7 +428,6 @@
             document.getElementById('pwaBanner').classList.add('hidden');
         }
 
-        // Registrar Service Worker
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error: ', err));
         }
@@ -444,6 +436,23 @@
         let currentEditingOrder = null;
         let currentEditingItems = [];
         let allProductsCache = [];
+
+        // FUNCIÓN DE CONSOLIDACIÓN DE ITEMS REPETIDOS
+        function consolidarItems(items) {
+            if (!items || !Array.isArray(items)) return [];
+            const mapa = {};
+            items.forEach(item => {
+                const nombre = item.nombre;
+                const cantidad = Number(item.cantidad) || 1;
+                const precio = Number(item.precio) || 0;
+                
+                if (!mapa[nombre]) {
+                    mapa[nombre] = { nombre: nombre, cantidad: 0, precio: precio };
+                }
+                mapa[nombre].cantidad += cantidad;
+            });
+            return Object.values(mapa);
+        }
 
         window.onload = function() {
             loadSavedLogo();
@@ -470,7 +479,6 @@
                 document.getElementById("orderTitle").innerText = "✨ Tu Orden";
                 setupNavigation();
             } else {
-                // RECUPERAR SESIÓN PERSISTENTE
                 const savedUser = localStorage.getItem("pos_current_user");
                 if (savedUser) {
                     try {
@@ -572,7 +580,6 @@
                 const user = users.find(x => x.usuario === u && x.clave === p);
                 if (user) {
                     currentUser = user;
-                    // GUARDAR SESIÓN EN LOCALSTORAGE
                     localStorage.setItem("pos_current_user", JSON.stringify(user));
 
                     isCustomerMode = false;
@@ -593,7 +600,6 @@
         }
 
         function logout() {
-            // BORRAR SESIÓN DE LOCALSTORAGE
             localStorage.removeItem("pos_current_user");
 
             currentUser = null; cart = []; tempFacturaData = null; isCustomerMode = false;
@@ -608,7 +614,6 @@
             toggleMobileMenu(true);
         }
 
-        // CONTROL MEJORADO DEL MENÚ MÓVIL
         function toggleMobileMenu(forceClose = false) {
             const sidebar = document.getElementById("sidebar");
             const overlay = document.getElementById("drawerOverlay");
@@ -632,7 +637,6 @@
         function setupNavigation() {
             const sidebar = document.getElementById("sidebar");
             
-            // En computadoras se muestra fijo a la izquierda, en móvil inicia cerrado
             if (window.innerWidth >= 768) {
                 sidebar.classList.remove("hidden", "-translate-x-full");
             } else {
@@ -849,7 +853,8 @@
             if (!client) return alert("Por favor ingresa tu Nombre o Número de Mesa.");
             if (cart.length === 0) return alert("El carrito está vacío. Agrega productos antes de enviar.");
 
-            const total = cart.reduce((acc, i) => acc + (i.precio * i.cantidad), 0);
+            const cartConsolidado = consolidarItems(cart);
+            const total = cartConsolidado.reduce((acc, i) => acc + (i.precio * i.cantidad), 0);
             const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
             const meseroNombre = isCustomerMode ? "📱 Cliente QR" : currentUser.nombre;
@@ -862,7 +867,7 @@
                 fact_dir: tempFacturaData ? tempFacturaData.dir : "N/A",
                 fact_phone: tempFacturaData ? tempFacturaData.phone : "N/A",
                 fact_email: tempFacturaData ? tempFacturaData.email : "N/A",
-                items: JSON.stringify(cart),
+                items: JSON.stringify(cartConsolidado),
                 total: total,
                 estado: "pendiente",
                 mesero: meseroNombre,
@@ -880,7 +885,7 @@
                 if (isCustomerMode) {
                     alert("🎉 ¡Tu pedido ha sido enviado con éxito a la cocina!");
                 } else {
-                    imprimirTicketCocina(res.id || 'NUEVO', client, cart, currentUser.nombre, now);
+                    imprimirTicketCocina(res.id || 'NUEVO', client, cartConsolidado, currentUser.nombre, now);
                 }
                 cart = []; tempFacturaData = null;
                 document.getElementById("facturaBadge").classList.add("hidden");
@@ -894,7 +899,8 @@
             const orders = await apiFetch("/pedidos") || [];
             const p = orders.find(x => x.id === orderId);
             if(p) {
-                const items = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const rawItems = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const items = consolidarItems(rawItems);
                 imprimirTicketCocina(p.id, p.cliente, items, p.mesero, p.fecha_hora, true);
             } else {
                 alert("No se encontró el pedido.");
@@ -905,7 +911,8 @@
             if (typeof esReimpresion === "undefined") esReimpresion = false;
             const logoHtml = currentGlobalLogo ? '<img src="' + currentGlobalLogo + '" style="max-width: 100px; max-height: 50px; margin: 0 auto 5px auto; display: block; object-fit: contain;">' : '';
 
-            const itemsHtml = items.map(item => {
+            const itemsConsolidados = consolidarItems(items);
+            const itemsHtml = itemsConsolidados.map(item => {
                 const qty = item.cantidad || 1;
                 return '<div style="font-size: 15px; font-weight: bold; margin: 6px 0; display: flex;">' +
                     '<span style="width: 35px;">' + qty + 'x</span>' +
@@ -914,7 +921,7 @@
             }).join("");
 
             const ticketHTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ticket #' + orderId + '</title>' +
-                '<style>@page { size: 80mm auto; margin: 0mm; } body { font-family: "Courier New", Courier, monospace; width: 72mm; margin: 0 auto; padding: 5mm 0; color: #000; background: #fff; } .text-center { text-align: center; } .header { border-bottom: 2px dashed #000; padding-bottom: 5px; margin-bottom: 8px; } .title { font-size: 16px; font-weight: bold; margin: 0; } .subtitle { font-size: 13px; margin: 2px 0; } .reimpresion { font-size: 13px; font-weight: bold; background: #000; color: #fff; padding: 2px 4px; margin-top: 4px; display: inline-block; } .meta { font-size: 12px; margin-bottom: 6px; } .items { border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; } .footer { font-size: 11px; text-align: center; margin-top: 10px; }</style>' +
+                '<style>@page { size: 80mm auto; margin: 0mm; } body { font-family: "Courier New", Courier, monospace; width: 72mm; margin: 0 auto; padding: 5mm 0; color: #000; background: #fff; } .text-center { text-align: center; } .header { border-bottom: 2px dashed #000; padding-bottom: 5px; margin-bottom: 8px; } .title { font-size: 18px; font-weight: bold; margin: 0; } .subtitle { font-size: 14px; margin: 2px 0; } .reimpresion { font-size: 13px; font-weight: bold; background: #000; color: #fff; padding: 2px 4px; margin-top: 4px; display: inline-block; } .meta { font-size: 12px; margin-bottom: 6px; } .items { border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; } .footer { font-size: 11px; text-align: center; margin-top: 10px; }</style>' +
                 '</head><body>' +
                 '<div class="header text-center">' + logoHtml + '<div class="title">🔥 NEW HAVEN PEDIDO 🔥</div><div class="subtitle">ORDEN #' + orderId + '</div>' +
                 (esReimpresion ? '<div class="reimpresion">** REIMPRESIÓN **</div>' : '') +
@@ -940,7 +947,8 @@
             const pending = orders.filter(p => p.estado !== "cobrado" && p.estado !== "anulado");
             
             container.innerHTML = pending.map(p => {
-                const itemsList = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const rawItems = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const itemsList = consolidarItems(rawItems);
                 
                 const itemsDetailHtml = itemsList.map(i => {
                     const qty = i.cantidad || 1;
@@ -958,7 +966,7 @@
                     '</div>' +
 
                     '<div class="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-1">' +
-                        '<span class="text-[10px] font-black text-amber-800 uppercase tracking-wider block mb-1">🛒 Detalle del Consumo:</span>' +
+                        '<span class="text-[10px] font-black text-amber-800 uppercase tracking-wider block mb-1">🛒 Detalle del Consumo (Agrupado):</span>' +
                         '<div class="space-y-0.5 max-h-32 overflow-y-auto pr-1">' + itemsDetailHtml + '</div>' +
                     '</div>' +
 
@@ -994,7 +1002,8 @@
             currentEditingOrder = orders.find(x => x.id === orderId);
             if (!currentEditingOrder) return alert("No se encontró la orden.");
 
-            currentEditingItems = typeof currentEditingOrder.items === 'string' ? JSON.parse(currentEditingOrder.items) : [...currentEditingOrder.items];
+            const rawItems = typeof currentEditingOrder.items === 'string' ? JSON.parse(currentEditingOrder.items) : [...currentEditingOrder.items];
+            currentEditingItems = consolidarItems(rawItems);
 
             document.getElementById("editOrderTitle").innerText = "✏️ Editar Pedido #" + currentEditingOrder.id + " - " + currentEditingOrder.cliente;
 
@@ -1072,13 +1081,14 @@
                 if (!confirm("El pedido quedó sin productos. ¿Deseas anular la orden?")) return;
             }
 
-            const newTotal = currentEditingItems.reduce((acc, i) => acc + (i.precio * (i.cantidad || 1)), 0);
+            const itemsConsolidados = consolidarItems(currentEditingItems);
+            const newTotal = itemsConsolidados.reduce((acc, i) => acc + (i.precio * (i.cantidad || 1)), 0);
 
             const res = await apiFetch("/pedidos/" + currentEditingOrder.id, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    items: JSON.stringify(currentEditingItems),
+                    items: JSON.stringify(itemsConsolidados),
                     total: newTotal
                 })
             });
@@ -1102,13 +1112,33 @@
             renderCaja();
         }
 
+        // NUEVA FUNCIÓN: ANULAR / ELIMINAR COBRO REALIZADO
+        async function anularCobro(orderId) {
+            if (!confirm("¿Deseas anular/eliminar este cobro? Se descontará del reporte de ventas de la contadora.")) return;
+
+            const res = await apiFetch("/pedidos/" + orderId, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ estado: "anulado" })
+            });
+
+            if (res && res.success) {
+                alert("✅ Cobro anulado exitosamente.");
+                renderReports();
+                renderCaja();
+            } else {
+                alert("Error al anular el cobro.");
+            }
+        }
+
         async function renderCocina() {
             const container = document.getElementById("kitchenOrders");
             const orders = await apiFetch("/pedidos") || [];
             const pending = orders.filter(p => p.estado === "pendiente");
 
             container.innerHTML = pending.map(p => {
-                const items = JSON.parse(p.items);
+                const rawItems = JSON.parse(p.items);
+                const items = consolidarItems(rawItems);
                 return '<div class="card p-3 border-l-4 border-orange-500 space-y-2">' +
                     '<div class="font-black text-orange-600 text-sm">Orden #' + p.id + ' - ' + p.cliente + '</div>' +
                     '<ul class="text-xs space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200 font-medium">' +
@@ -1136,6 +1166,7 @@
             let orders = await apiFetch("/pedidos") || [];
             if(dateVal) orders = orders.filter(p => p.fecha_hora.startsWith(dateVal));
 
+            // Solo los cobrados suman al total
             const cobrados = orders.filter(p => p.estado === "cobrado");
             const totalVentas = cobrados.reduce((acc, p) => acc + p.total, 0);
 
@@ -1153,8 +1184,9 @@
             }).join("") : '<div class="text-slate-400 text-xs">Sin ventas registradas</div>';
 
             document.getElementById("reportTableBody").innerHTML = orders.map(p => {
-                const itemsObj = JSON.parse(p.items);
-                const itemsFormatted = itemsObj.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
+                const rawItems = JSON.parse(p.items);
+                const itemsConsolidados = consolidarItems(rawItems);
+                const itemsFormatted = itemsConsolidados.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
 
                 return '<tr>' +
                     '<td class="p-2 font-bold">#' + p.id + '</td>' +
@@ -1168,12 +1200,16 @@
                     '<td class="p-2 text-[11px] font-medium">' + itemsFormatted + '</td>' +
                     '<td class="p-2">' + p.metodo_pago + '</td>' +
                     '<td class="p-2 font-black text-emerald-600">$' + p.total.toFixed(2) + '</td>' +
-                    '<td class="p-2"><span class="px-2 py-0.5 text-[10px] rounded-full font-bold ' + (p.estado === 'cobrado' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700') + '">' + p.estado + '</span></td>' +
-                    '<td class="p-2"><button onclick="reimprimirPedidoPorId(' + p.id + ')" class="bg-slate-200 text-slate-800 text-[11px] px-2 py-1 rounded-lg font-bold min-h-0">🖨 Ticket</button></td>' +
+                    '<td class="p-2"><span class="px-2 py-0.5 text-[10px] rounded-full font-bold ' + (p.estado === 'cobrado' ? 'bg-emerald-100 text-emerald-700' : (p.estado === 'anulado' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700')) + '">' + p.estado + '</span></td>' +
+                    '<td class="p-2 flex items-center gap-1">' +
+                        '<button onclick="reimprimirPedidoPorId(' + p.id + ')" class="bg-slate-200 text-slate-800 text-[11px] px-2 py-1 rounded-lg font-bold min-h-0">🖨 Ticket</button>' +
+                        (p.estado === 'cobrado' ? '<button onclick="anularCobro(' + p.id + ')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[11px] px-2 py-1 rounded-lg font-bold min-h-0">🗑️ Anular</button>' : '') +
+                    '</td>' +
                 '</tr>';
             }).join("");
         }
 
+        // GENERADOR DE FACTURA / REPORTE PDF CONTADORA
         async function generarFacturaCompletaContadoraPDF() {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -1182,8 +1218,9 @@
             let orders = await apiFetch("/pedidos") || [];
             if(dateVal) orders = orders.filter(p => p.fecha_hora.startsWith(dateVal));
 
+            // Se excluyen pedidos anulados
             const conFactura = orders.filter(p => p.estado === "cobrado" && p.fact_ruc && p.fact_ruc !== "Consumidor Final");
-            if (conFactura.length === 0) return alert("No existen ventas registradas con datos de facturación.");
+            if (conFactura.length === 0) return alert("No existen ventas cobradas con datos de facturación.");
 
             doc.setFontSize(18);
             doc.setTextColor(220, 38, 38);
@@ -1197,8 +1234,9 @@
             let totalVentas = 0;
             const rows = conFactura.map(p => {
                 totalVentas += p.total;
-                const itemsObj = JSON.parse(p.items);
-                const itemsText = itemsObj.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
+                const rawItems = JSON.parse(p.items);
+                const itemsConsolidados = consolidarItems(rawItems);
+                const itemsText = itemsConsolidados.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
 
                 return [
                     "#" + p.id, p.fecha_hora, p.fact_razon,
