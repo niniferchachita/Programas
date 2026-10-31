@@ -24,8 +24,8 @@
 </head>
 <body class="min-h-screen flex flex-col relative bg-slate-100 text-slate-800">
 
-    <!-- OVERLAY PARA MÓVIL -->
-    <div id="drawerOverlay" onclick="toggleMobileMenu()" class="fixed inset-0 bg-slate-900/60 z-40 hidden transition-opacity md:!hidden"></div>
+    <!-- OVERLAY PARA MÓVIL (CIERRA EL MENÚ AL TOCAR EL FONDO OSCURO) -->
+    <div id="drawerOverlay" onclick="toggleMobileMenu(true)" class="fixed inset-0 bg-slate-900/60 z-40 hidden transition-opacity md:!hidden"></div>
 
     <!-- BANNER PROMOCIONAL DE DESCARGA DE LA APP -->
     <div id="pwaBanner" class="bg-gradient-to-r from-red-600 to-amber-600 text-white px-4 py-2.5 flex items-center justify-between shrink-0 shadow-md hidden">
@@ -41,7 +41,7 @@
         </div>
     </div>
 
-    <!-- HEADER / BARRA SUPERIOR CON LOGO ORIGINAL -->
+    <!-- HEADER / BARRA SUPERIOR -->
     <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex justify-between items-center shrink-0 z-30 sticky top-0 shadow-sm">
         <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shrink-0">
@@ -56,12 +56,12 @@
             <div id="userInfo" class="hidden">
                 <span id="userBadge" class="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200"></span>
             </div>
-            <!-- BOTÓN HAMBURGUESA VISIBLE ÚNICAMENTE EN MÓVILES (<768px) -->
+            <!-- BOTÓN HAMBURGUESA SOLO EN PANTALLAS MÓVILES (<768px) -->
             <button id="btnMobileMenu" onclick="toggleMobileMenu()" class="text-slate-800 text-2xl font-bold p-1 focus:outline-none hidden md:!hidden">☰</button>
         </div>
     </header>
 
-    <!-- PANTALLA DE LOGIN CON LOGO ORIGINAL -->
+    <!-- PANTALLA DE LOGIN -->
     <div id="loginScreen" class="flex-1 flex flex-col items-center justify-center p-4 overflow-y-auto">
         <div class="card p-6 md:p-8 w-full max-w-md text-center">
             <div class="w-20 h-20 rounded-2xl mx-auto mb-3 overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shadow-inner">
@@ -102,7 +102,7 @@
 
     <!-- CONTENIDO PRINCIPAL -->
     <div id="appScreen" class="flex-1 flex overflow-hidden hidden relative">
-        <!-- MENÚ LATERAL: FIJO EN COMPUTADORAS (md:translate-x-0 md:static md:w-64) -->
+        <!-- MENÚ LATERAL: FIJO EN COMPUTADORAS (md:translate-x-0 md:static md:w-64), DESPLEGABLE EN MÓVIL -->
         <aside id="sidebar" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col p-4 shadow-2xl md:shadow-none border-r border-slate-200 md:static md:w-64 shrink-0">
             <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2">
@@ -112,7 +112,7 @@
                     </div>
                     <span class="font-black text-slate-900 text-xs tracking-wider uppercase">New Haven POS</span>
                 </div>
-                <button onclick="toggleMobileMenu()" class="text-slate-500 font-bold text-lg md:hidden">✕</button>
+                <button onclick="toggleMobileMenu(true)" class="text-slate-500 font-bold text-lg md:hidden">✕</button>
             </div>
             <nav id="navContainer" class="flex-1 space-y-2 overflow-y-auto"></nav>
             <div class="pt-4 border-t border-slate-100 mt-auto">
@@ -469,6 +469,28 @@
 
                 document.getElementById("orderTitle").innerText = "✨ Tu Orden";
                 setupNavigation();
+            } else {
+                // RECUPERAR SESIÓN PERSISTENTE
+                const savedUser = localStorage.getItem("pos_current_user");
+                if (savedUser) {
+                    try {
+                        currentUser = JSON.parse(savedUser);
+                        isCustomerMode = false;
+
+                        document.getElementById("loginScreen").classList.add("hidden");
+                        document.getElementById("appScreen").classList.remove("hidden");
+                        document.getElementById("userInfo").classList.remove("hidden");
+                        
+                        if (window.innerWidth < 768) {
+                            document.getElementById("btnMobileMenu").classList.remove("hidden");
+                        }
+                        
+                        document.getElementById("userBadge").innerText = currentUser.nombre + " (" + currentUser.rol.toUpperCase() + ")";
+                        setupNavigation();
+                    } catch (err) {
+                        localStorage.removeItem("pos_current_user");
+                    }
+                }
             }
         };
 
@@ -550,6 +572,9 @@
                 const user = users.find(x => x.usuario === u && x.clave === p);
                 if (user) {
                     currentUser = user;
+                    // GUARDAR SESIÓN EN LOCALSTORAGE
+                    localStorage.setItem("pos_current_user", JSON.stringify(user));
+
                     isCustomerMode = false;
                     document.getElementById("loginScreen").classList.add("hidden");
                     document.getElementById("appScreen").classList.remove("hidden");
@@ -568,6 +593,9 @@
         }
 
         function logout() {
+            // BORRAR SESIÓN DE LOCALSTORAGE
+            localStorage.removeItem("pos_current_user");
+
             currentUser = null; cart = []; tempFacturaData = null; isCustomerMode = false;
             if (window.location.search) {
                 window.history.replaceState({}, document.title, window.location.pathname);
@@ -577,21 +605,40 @@
             document.getElementById("loginScreen").classList.remove("hidden");
             document.getElementById("btnMobileMenu").classList.add("hidden");
             
-            const sidebar = document.getElementById("sidebar");
-            sidebar.classList.add("-translate-x-full");
-            document.getElementById("drawerOverlay").classList.add("hidden");
+            toggleMobileMenu(true);
         }
 
-        function toggleMobileMenu() {
+        // CONTROL MEJORADO DEL MENÚ MÓVIL
+        function toggleMobileMenu(forceClose = false) {
             const sidebar = document.getElementById("sidebar");
             const overlay = document.getElementById("drawerOverlay");
-            sidebar.classList.toggle("-translate-x-full");
-            overlay.classList.toggle("hidden");
+
+            if (forceClose) {
+                sidebar.classList.add("-translate-x-full");
+                overlay.classList.add("hidden");
+                return;
+            }
+
+            const isClosed = sidebar.classList.contains("-translate-x-full");
+            if (isClosed) {
+                sidebar.classList.remove("-translate-x-full");
+                overlay.classList.remove("hidden");
+            } else {
+                sidebar.classList.add("-translate-x-full");
+                overlay.classList.add("hidden");
+            }
         }
 
         function setupNavigation() {
             const sidebar = document.getElementById("sidebar");
-            sidebar.classList.remove("hidden", "-translate-x-full");
+            
+            // En computadoras se muestra fijo a la izquierda, en móvil inicia cerrado
+            if (window.innerWidth >= 768) {
+                sidebar.classList.remove("hidden", "-translate-x-full");
+            } else {
+                sidebar.classList.add("-translate-x-full");
+                document.getElementById("drawerOverlay").classList.add("hidden");
+            }
 
             const nav = document.getElementById("navContainer");
             nav.innerHTML = "";
@@ -624,14 +671,20 @@
 
             allowed.forEach((v, index) => {
                 const btn = document.createElement("button");
+                btn.type = "button";
                 btn.className = "w-full text-left p-3 rounded-xl font-bold transition text-xs flex items-center gap-2 bg-slate-100 text-slate-800 hover:bg-red-600 hover:text-white";
                 btn.innerText = v.name;
-                btn.onclick = () => {
+                btn.onclick = (e) => {
+                    e.stopPropagation();
                     switchView(v.id);
-                    if (window.innerWidth < 768) toggleMobileMenu();
+                    if (window.innerWidth < 768) {
+                        toggleMobileMenu(true);
+                    }
                 };
                 nav.appendChild(btn);
-                if (index === 0) switchView(v.id);
+                if (index === 0 && !document.querySelector("main section:not(.hidden)")) {
+                    switchView(v.id);
+                }
             });
         }
 
@@ -861,7 +914,7 @@
             }).join("");
 
             const ticketHTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ticket #' + orderId + '</title>' +
-                '<style>@page { size: 80mm auto; margin: 0mm; } body { font-family: "Courier New", Courier, monospace; width: 72mm; margin: 0 auto; padding: 5mm 0; color: #000; background: #fff; } .text-center { text-align: center; } .header { border-bottom: 2px dashed #000; padding-bottom: 5px; margin-bottom: 8px; } .title { font-size: 18px; font-weight: bold; margin: 0; } .subtitle { font-size: 14px; margin: 2px 0; } .reimpresion { font-size: 13px; font-weight: bold; background: #000; color: #fff; padding: 2px 4px; margin-top: 4px; display: inline-block; } .meta { font-size: 12px; margin-bottom: 6px; } .items { border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; } .footer { font-size: 11px; text-align: center; margin-top: 10px; }</style>' +
+                '<style>@page { size: 80mm auto; margin: 0mm; } body { font-family: "Courier New", Courier, monospace; width: 72mm; margin: 0 auto; padding: 5mm 0; color: #000; background: #fff; } .text-center { text-align: center; } .header { border-bottom: 2px dashed #000; padding-bottom: 5px; margin-bottom: 8px; } .title { font-size: 16px; font-weight: bold; margin: 0; } .subtitle { font-size: 13px; margin: 2px 0; } .reimpresion { font-size: 13px; font-weight: bold; background: #000; color: #fff; padding: 2px 4px; margin-top: 4px; display: inline-block; } .meta { font-size: 12px; margin-bottom: 6px; } .items { border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; } .footer { font-size: 11px; text-align: center; margin-top: 10px; }</style>' +
                 '</head><body>' +
                 '<div class="header text-center">' + logoHtml + '<div class="title">🔥 NEW HAVEN PEDIDO 🔥</div><div class="subtitle">ORDEN #' + orderId + '</div>' +
                 (esReimpresion ? '<div class="reimpresion">** REIMPRESIÓN **</div>' : '') +
@@ -889,7 +942,6 @@
             container.innerHTML = pending.map(p => {
                 const itemsList = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
                 
-                // Generar lista detallada de consumo
                 const itemsDetailHtml = itemsList.map(i => {
                     const qty = i.cantidad || 1;
                     const sub = i.precio * qty;
