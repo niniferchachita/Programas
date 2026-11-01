@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>⚡ New Haven POS Pro Web</title>
-    <!-- MANIFEST PARA PWA -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#dc2626">
 
@@ -12,6 +11,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- LIBRERÍA SHEETJS PARA IMPORTAR EXCEL Y CSV -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
     <style>
         body { background-color: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; touch-action: manipulation; }
         .card { background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
@@ -24,10 +26,8 @@
 </head>
 <body class="min-h-screen flex flex-col relative bg-slate-100 text-slate-800">
 
-    <!-- OVERLAY PARA MÓVIL -->
     <div id="drawerOverlay" onclick="toggleMobileMenu(true)" class="fixed inset-0 bg-slate-900/60 z-40 hidden transition-opacity md:!hidden"></div>
 
-    <!-- BANNER PROMOCIONAL PWA -->
     <div id="pwaBanner" class="bg-gradient-to-r from-red-600 to-amber-600 text-white px-4 py-2.5 flex items-center justify-between shrink-0 shadow-md hidden">
         <div class="flex items-center gap-2">
             <span class="text-xl">⚡</span>
@@ -41,7 +41,6 @@
         </div>
     </div>
 
-    <!-- HEADER SUPERIOR -->
     <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex justify-between items-center shrink-0 z-30 sticky top-0 shadow-sm">
         <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shrink-0">
@@ -60,7 +59,6 @@
         </div>
     </header>
 
-    <!-- PANTALLA LOGIN -->
     <div id="loginScreen" class="flex-1 flex flex-col items-center justify-center p-4 overflow-y-auto">
         <div class="card p-6 md:p-8 w-full max-w-md text-center">
             <div class="w-20 h-20 rounded-2xl mx-auto mb-3 overflow-hidden flex items-center justify-center bg-slate-100 border border-slate-200 shadow-inner">
@@ -98,7 +96,6 @@
         </div>
     </div>
 
-    <!-- CONTENIDO PRINCIPAL -->
     <div id="appScreen" class="flex-1 flex overflow-hidden hidden relative">
         <aside id="sidebar" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col p-4 shadow-2xl md:shadow-none border-r border-slate-200 md:static md:w-64 shrink-0">
             <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
@@ -241,9 +238,21 @@
                     </div>
                 </div>
 
-                <!-- GESTIÓN DE PRODUCTOS -->
+                <!-- GESTIÓN DE PRODUCTOS E IMPORTACIÓN MASIVA -->
                 <div class="card p-4 space-y-3 border-l-4 border-red-500">
-                    <h3 class="font-black text-sm text-red-600 uppercase">🍔 Gestión de Productos</h3>
+                    <div class="flex justify-between items-center flex-wrap gap-2">
+                        <h3 class="font-black text-sm text-red-600 uppercase">🍔 Gestión de Productos</h3>
+                        <div class="flex items-center gap-2">
+                            <input type="file" id="bulkMenuFileInput" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" class="hidden" onchange="handleBulkMenuUpload(event)">
+                            <button onclick="document.getElementById('bulkMenuFileInput').click()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 min-h-0 shadow">
+                                📥 Importar Menú (Excel/CSV)
+                            </button>
+                            <button onclick="descargarPlantillaExcel()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-2.5 py-1.5 rounded-xl text-xs min-h-0">
+                                📄 Plantilla
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                         <input type="text" id="newProdName" placeholder="Nombre Producto" class="bg-slate-50 border border-slate-300 rounded-xl p-2 text-xs">
                         <input type="text" id="newProdDesc" placeholder="Detalle / Contenido" class="bg-slate-50 border border-slate-300 rounded-xl p-2 text-xs">
@@ -320,7 +329,7 @@
         </main>
     </div>
 
-    <!-- MODAL EDITAR PRODUCTO EXISTENTE -->
+    <!-- MODAL EDITAR PRODUCTO -->
     <div id="editProductModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-3 hidden backdrop-blur-sm">
         <div class="card p-4 w-full max-w-md space-y-3 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-slate-100 pb-2">
@@ -442,7 +451,6 @@
         let isCustomerMode = false;
         let currentGlobalLogo = null;
 
-        // INSTALACIÓN PWA
         let deferredPrompt;
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
@@ -462,7 +470,7 @@
                     deferredPrompt = null;
                 });
             } else {
-                alert("💡 Para instalar esta app:\n- En PC: Haz clic en el ícono 'Instalar' a la derecha de la barra de direcciones.\n- En Celular: Abre el menú del navegador (3 puntos) y elige 'Agregar a la pantalla principal'.");
+                alert("💡 Para instalar esta app:\n- En PC: Haz clic en el ícono 'Instalar' en la barra de direcciones.\n- En Celular: Abre el menú del navegador (3 puntos) y elige 'Agregar a la pantalla principal'.");
             }
         }
 
@@ -474,7 +482,6 @@
             navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error: ', err));
         }
 
-        // VARIABLES PARA LA EDICIÓN DE PEDIDOS Y PRODUCTOS
         let currentEditingOrder = null;
         let currentEditingItems = [];
         let allProductsCache = [];
@@ -576,7 +583,7 @@
 
             if (res && res.success) {
                 await loadSavedLogo();
-                alert("🎉 ¡Logo guardado globalmente en la base de datos! Ahora se verá en cualquier celular y computadora.");
+                alert("🎉 ¡Logo guardado globalmente en la base de datos!");
                 fileInput.value = "";
             } else {
                 alert("Error al guardar el logo en la nube.");
@@ -1038,7 +1045,6 @@
             }).join("");
         }
 
-        // EDICIÓN DE PEDIDO
         async function openEditOrderModal(orderId) {
             const orders = await apiFetch("/pedidos") || [];
             currentEditingOrder = orders.find(x => x.id === orderId);
@@ -1462,7 +1468,6 @@
             }).join("");
         }
 
-        // FUNCIONES DE EDICIÓN DE PRODUCTOS
         async function openEditProductModal(productId) {
             currentEditingProductObj = allProductsCache.find(p => p.id === productId);
             if (!currentEditingProductObj) return alert("No se encontró el producto.");
@@ -1555,6 +1560,120 @@
             document.getElementById("newProdSauce").checked = false;
             document.getElementById("newProdImage").value = "";
             renderProductsTable();
+        }
+
+        // ==========================================
+        // SUBIDA MASIVA DESDE EXCEL / CSV
+        // ==========================================
+        function descargarPlantillaExcel() {
+            const dataPlantilla = [
+                {
+                    nombre: "Hamburguesa Doble Especial",
+                    descripcion: "Doble carne 150g, queso cheddar y tocino",
+                    precio: 5.50,
+                    categoria: "Hamburguesas",
+                    requiere_salsa: "SI"
+                },
+                {
+                    nombre: "Papas Fritas Medianas",
+                    descripcion: "Porción crujiente",
+                    precio: 2.00,
+                    categoria: "Acompañamientos",
+                    requiere_salsa: "NO"
+                },
+                {
+                    nombre: "Cola 500ml",
+                    descripcion: "Bebida personal",
+                    precio: 1.25,
+                    categoria: "Bebidas",
+                    requiere_salsa: "NO"
+                }
+            ];
+
+            const ws = XLSX.utils.json_to_sheet(dataPlantilla);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Menu_Plantilla");
+            XLSX.writeFile(wb, "Plantilla_Menu_NewHavenPOS.xlsx");
+        }
+
+        async function handleBulkMenuUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async function(evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.SheetNames[0];
+                    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet]);
+
+                    if (!rows || rows.length === 0) {
+                        return alert("El archivo está vacío o no contiene filas con datos.");
+                    }
+
+                    if (!confirm(`Se detectaron ${rows.length} productos en el archivo. ¿Deseas importarlos a la base de datos ahora?`)) {
+                        e.target.value = "";
+                        return;
+                    }
+
+                    let insertados = 0;
+                    let categoriasExistentes = (await apiFetch("/categorias") || []).map(c => c.nombre.toLowerCase());
+
+                    for (const row of rows) {
+                        const nombre = (row.nombre || row.Nombre || row.PRODUCTO || "").toString().trim();
+                        const desc = (row.descripcion || row.Descripcion || row.DETALLE || "").toString().trim();
+                        const precio = parseFloat(row.precio || row.Precio || row.PRECIO || 0);
+                        let categoria = (row.categoria || row.Categoria || row.SECCION || "Varios").toString().trim();
+                        
+                        const salsaRaw = (row.requiere_salsa || row.salsa || "").toString().trim().toUpperCase();
+                        const requiereSalsa = (salsaRaw === "SI" || salsaRaw === "S" || salsaRaw === "1" || salsaRaw === "TRUE");
+
+                        if (!nombre || isNaN(precio) || precio <= 0) continue;
+
+                        // Si la categoría no existe en la BD, se crea automáticamente
+                        if (!categoriasExistentes.includes(categoria.toLowerCase())) {
+                            await apiFetch("/categorias", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ nombre: categoria })
+                            });
+                            categoriasExistentes.push(categoria.toLowerCase());
+                        }
+
+                        // Insertar producto
+                        const res = await apiFetch("/productos", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                nombre: nombre,
+                                descripcion: desc,
+                                precio: precio,
+                                categoria: categoria,
+                                requiere_salsa: requiereSalsa,
+                                imagen: ""
+                            })
+                        });
+
+                        if (res && res.success) {
+                            insertados++;
+                        }
+                    }
+
+                    alert(`🎉 ¡Importación completada con éxito! Se cargaron ${insertados} productos.`);
+                    e.target.value = "";
+                    renderAdminConfig();
+                    if (!document.getElementById("viewPedido").classList.contains("hidden")) {
+                        renderCatalog();
+                    }
+                } catch (err) {
+                    console.error("Error al procesar archivo:", err);
+                    alert("Ocurrió un error al leer el archivo Excel/CSV. Verifica el formato de las columnas.");
+                    e.target.value = "";
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
         }
 
         function convertFileToBase64(file) {
