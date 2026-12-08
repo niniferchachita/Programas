@@ -154,10 +154,11 @@
                     </div>
 
                     <div class="space-y-3">
-                        <div class="card p-3 flex items-center gap-2">
-                            <label class="font-bold text-xs shrink-0 text-slate-700">📁 Sección:</label>
-                            <select id="filterCategory" onchange="renderCatalog()" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2 text-slate-800 text-xs focus:outline-none"></select>
+                        <div id="catalogHeader" class="hidden card p-3 flex items-center gap-3">
+                            <button type="button" onclick="volverASecciones()" class="bg-slate-900 hover:bg-black text-white font-bold text-xs px-3 py-2 rounded-xl min-h-0 shrink-0">← Regresar</button>
+                            <span id="catalogTitle" class="font-black text-sm text-slate-900 uppercase truncate"></span>
                         </div>
+                        <div id="catalogHint" class="text-[11px] font-bold text-slate-500 uppercase tracking-wide px-1">📁 Elige una sección del menú</div>
                         <div id="catalogGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
                     </div>
                 </div>
@@ -445,6 +446,9 @@
         const API_URL = "https://comi-rap-api.niniferchachita1999.workers.dev/api";
 
         let currentUser = null;
+        let authToken = null;
+        let lastApiError = "";
+        let sesionAvisada = false;
         let cart = [];
         let currentModalItem = null;
         let tempFacturaData = null;
@@ -487,6 +491,22 @@
         let allProductsCache = [];
         let currentEditingProductObj = null;
 
+        // Evita que un texto escrito por un cliente se ejecute como código dentro de la página
+        function esc(v) {
+            return String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        }
+        // Lee los productos de un pedido sin romper la pantalla si algún dato está dañado
+        function parseItems(raw) {
+            try {
+                const a = typeof raw === "string" ? JSON.parse(raw) : raw;
+                return Array.isArray(a) ? a : [];
+            } catch (e) { return []; }
+        }
+        function ahoraLocalStr() {
+            const d = new Date(), p = n => String(n).padStart(2, "0");
+            return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+        }
+
         function consolidarItems(items) {
             if (!items || !Array.isArray(items)) return [];
             const mapa = {};
@@ -528,10 +548,16 @@
                 document.getElementById("orderTitle").innerText = "✨ Tu Orden";
                 setupNavigation();
             } else {
-                const savedUser = localStorage.getItem("pos_current_user");
-                if (savedUser) {
+                // Versión anterior guardaba la clave en el navegador: se borra
+                localStorage.removeItem("pos_current_user");
+                const savedSession = localStorage.getItem("pos_session");
+                if (savedSession) {
                     try {
-                        currentUser = JSON.parse(savedUser);
+                        const ses = JSON.parse(savedSession);
+                        const pl = JSON.parse(atob(ses.token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")));
+                        if (!pl.exp || pl.exp < Date.now()) throw new Error("expirada");
+                        authToken = ses.token;
+                        currentUser = ses.user;
                         isCustomerMode = false;
 
                         document.getElementById("loginScreen").classList.add("hidden");
@@ -545,7 +571,8 @@
                         document.getElementById("userBadge").innerText = currentUser.nombre + " (" + currentUser.rol.toUpperCase() + ")";
                         setupNavigation();
                     } catch (err) {
-                        localStorage.removeItem("pos_current_user");
+                        authToken = null; currentUser = null;
+                        localStorage.removeItem("pos_session");
                     }
                 }
             }
@@ -573,6 +600,7 @@
             const fileInput = document.getElementById("logoFileInput");
             const file = fileInput.files[0];
             if (!file) return alert("Por favor selecciona una imagen de tu logo.");
+            if (file.size > 1500000) return alert("La imagen es muy pesada (máximo 1.5 MB). Usa una más pequeña.");
 
             const base64 = await convertFileToBase64(file);
             const res = await apiFetch("/config", {
@@ -586,7 +614,7 @@
                 alert("🎉 ¡Logo guardado globalmente en la base de datos!");
                 fileInput.value = "";
             } else {
-                alert("Error al guardar el logo en la nube.");
+                alert("Error al guardar el logo en la nube. " + lastApiError);
             }
         }
 
@@ -609,12 +637,32 @@
             alert("Logo removido correctamente.");
         }
 
+        function sesionExpirada() {
+            if (sesionAvisada) return;
+            sesionAvisada = true;
+            alert("Tu sesión venció. Inicia sesión de nuevo.");
+            logout();
+            sesionAvisada = false;
+        }
+
+        // Devuelve los datos si la API respondió bien; si no, null (y el motivo queda en lastApiError)
         async function apiFetch(endpoint, options = {}) {
+            lastApiError = "";
             try {
-                const res = await fetch(API_URL + endpoint, options);
-                return await res.json();
+                const headers = Object.assign({}, options.headers || {});
+                if (authToken) headers["Authorization"] = "Bearer " + authToken;
+                const res = await fetch(API_URL + endpoint, Object.assign({}, options, { headers: headers }));
+                let data = null;
+                try { data = await res.json(); } catch (e) {}
+                if (res.status === 401 && authToken && endpoint !== "/login") { sesionExpirada(); return null; }
+                if (!res.ok) {
+                    lastApiError = (data && data.error) || ("Error " + res.status);
+                    return null;
+                }
+                return data;
             } catch (e) {
                 console.error("API Error:", e);
+                lastApiError = "Sin conexión con el servidor";
                 return null;
             }
         }
@@ -624,34 +672,37 @@
             const u = document.getElementById("loginUser").value.trim();
             const p = document.getElementById("loginPass").value.trim();
 
-            const users = await apiFetch("/usuarios");
-            if (users) {
-                const user = users.find(x => x.usuario === u && x.clave === p);
-                if (user) {
-                    currentUser = user;
-                    localStorage.setItem("pos_current_user", JSON.stringify(user));
+            const res = await apiFetch("/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ usuario: u, clave: p })
+            });
+            if (res && res.success && res.token) {
+                authToken = res.token;
+                currentUser = res.user;
+                localStorage.setItem("pos_session", JSON.stringify({ token: res.token, user: res.user }));
 
-                    isCustomerMode = false;
-                    document.getElementById("loginScreen").classList.add("hidden");
-                    document.getElementById("appScreen").classList.remove("hidden");
-                    document.getElementById("userInfo").classList.remove("hidden");
-                    
-                    if (window.innerWidth < 768) {
-                        document.getElementById("btnMobileMenu").classList.remove("hidden");
-                    }
-                    
-                    document.getElementById("userBadge").innerText = user.nombre + " (" + user.rol.toUpperCase() + ")";
-                    setupNavigation();
-                    return;
+                isCustomerMode = false;
+                document.getElementById("loginScreen").classList.add("hidden");
+                document.getElementById("appScreen").classList.remove("hidden");
+                document.getElementById("userInfo").classList.remove("hidden");
+
+                if (window.innerWidth < 768) {
+                    document.getElementById("btnMobileMenu").classList.remove("hidden");
                 }
+
+                document.getElementById("userBadge").innerText = currentUser.nombre + " (" + currentUser.rol.toUpperCase() + ")";
+                setupNavigation();
+                return;
             }
-            alert("Usuario o contraseña incorrectos");
+            alert(lastApiError && lastApiError !== "Usuario o contraseña incorrectos" ? lastApiError : "Usuario o contraseña incorrectos");
         }
 
         function logout() {
             localStorage.removeItem("pos_current_user");
+            localStorage.removeItem("pos_session");
 
-            currentUser = null; cart = []; tempFacturaData = null; isCustomerMode = false;
+            currentUser = null; authToken = null; cart = []; tempFacturaData = null; isCustomerMode = false; catalogCat = null;
             if (window.location.search) {
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
@@ -771,45 +822,94 @@
             closeFacturaModal();
         }
 
+        let catalogCat = null;
+        let catalogGrupos = [];
+
+        function emojiSeccion(nombre) {
+            const n = String(nombre || "").toLowerCase();
+            const mapa = [["pizza", "🍕"], ["hamburg", "🍔"], ["salchi", "🌭"], ["hot dog", "🌭"], ["pollo", "🍗"], ["alita", "🍗"], ["bebida", "🥤"], ["jugo", "🧃"], ["gaseosa", "🥤"], ["cerveza", "🍺"], ["caf", "☕"], ["postre", "🍰"], ["helado", "🍨"], ["ensalada", "🥗"], ["sopa", "🍲"], ["sandwich", "🥪"], ["sánd", "🥪"], ["papa", "🍟"], ["combo", "🎁"], ["desayuno", "🍳"], ["carne", "🥩"], ["parrilla", "🥩"], ["pescado", "🐟"], ["marisco", "🦐"], ["taco", "🌮"], ["pasta", "🍝"]];
+            for (const [k, e] of mapa) if (n.includes(k)) return e;
+            return "🍽️";
+        }
+
         async function renderCatalog() {
-            const catSelect = document.getElementById("filterCategory");
-            const catalogGrid = document.getElementById("catalogGrid");
+            const grid = document.getElementById("catalogGrid");
+            const header = document.getElementById("catalogHeader");
+            const title = document.getElementById("catalogTitle");
+            const hint = document.getElementById("catalogHint");
 
             const cats = await apiFetch("/categorias") || [];
-            const currentVal = catSelect.value;
-            catSelect.innerHTML = '<option value="Todas">Todas</option>' + cats.map(c => '<option value="' + c.nombre + '">' + c.nombre + '</option>').join("");
-            if(currentVal) catSelect.value = currentVal;
-
-            let prods = await apiFetch("/productos") || [];
+            const prods = await apiFetch("/productos") || [];
             allProductsCache = prods;
-            if(catSelect.value && catSelect.value !== "Todas") {
-                prods = prods.filter(p => p.categoria === catSelect.value);
+
+            catalogGrupos = cats.map(c => ({ nombre: c.nombre, items: prods.filter(p => p.categoria === c.nombre) }));
+            const otros = prods.filter(p => !cats.some(c => c.nombre === p.categoria));
+            if (otros.length) catalogGrupos.push({ nombre: "Otros", items: otros });
+            catalogGrupos = catalogGrupos.filter(g => g.items.length);
+
+            if (catalogCat && !catalogGrupos.some(g => g.nombre === catalogCat)) catalogCat = null;
+
+            // ---- Pantalla 1: solo las secciones, para pulsar una ----
+            if (!catalogCat) {
+                header.classList.add("hidden");
+                hint.classList.remove("hidden");
+                grid.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3";
+                grid.innerHTML = catalogGrupos.length ? catalogGrupos.map((g, idx) => {
+                    return '<button type="button" onclick="abrirSeccion(' + idx + ')" class="card p-4 flex flex-col items-center justify-center text-center gap-1.5 hover:border-red-400 hover:shadow-md active:scale-95 transition min-h-[110px]">' +
+                        '<span class="text-3xl">' + emojiSeccion(g.nombre) + '</span>' +
+                        '<span class="font-black text-xs text-slate-900 uppercase leading-tight">' + esc(g.nombre) + '</span>' +
+                        '<span class="text-[10px] font-bold text-slate-500">' + g.items.length + ' producto' + (g.items.length === 1 ? '' : 's') + '</span>' +
+                    '</button>';
+                }).join("") : '<div class="col-span-full text-center text-xs text-slate-400 font-bold p-6">Todavía no hay productos en el menú.</div>';
+                return;
             }
-            catalogGrid.innerHTML = prods.map(p => {
-                const imgHtml = p.imagen ? '<img src="' + p.imagen + '" class="w-full aspect-video object-cover rounded-lg mb-1.5 border border-slate-200">' : '<div class="w-full aspect-video bg-slate-100 rounded-lg flex items-center justify-center text-xl mb-1.5 text-slate-400">🍔</div>';
-                const descHtml = p.descripcion ? '<div class="text-[10px] text-slate-500 mb-1 leading-snug line-clamp-2 font-medium">' + p.descripcion + '</div>' : '';
-                
+
+            // ---- Pantalla 2: los productos de la sección elegida + botón para regresar ----
+            const grupo = catalogGrupos.find(g => g.nombre === catalogCat);
+            header.classList.remove("hidden");
+            hint.classList.add("hidden");
+            title.innerText = emojiSeccion(grupo.nombre) + " " + grupo.nombre;
+            grid.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3";
+            grid.innerHTML = grupo.items.map(p => {
+                const imgHtml = p.imagen ? '<img src="' + esc(p.imagen) + '" class="w-full aspect-video object-cover rounded-lg mb-1.5 border border-slate-200">' : '<div class="w-full aspect-video bg-slate-100 rounded-lg flex items-center justify-center text-xl mb-1.5 text-slate-400">' + emojiSeccion(grupo.nombre) + '</div>';
+                const descHtml = p.descripcion ? '<div class="text-[10px] text-slate-500 mb-1 leading-snug line-clamp-2 font-medium">' + esc(p.descripcion) + '</div>' : '';
+
                 return '<div class="card p-2.5 flex flex-col justify-between items-center text-center">' +
                     imgHtml +
-                    '<div class="font-black text-xs mb-0.5 leading-tight text-slate-900">' + p.nombre + '</div>' +
+                    '<div class="font-black text-xs mb-0.5 leading-tight text-slate-900">' + esc(p.nombre) + '</div>' +
                     descHtml +
-                    '<div class="text-red-600 font-black text-xs mb-1.5">$' + p.precio.toFixed(2) + '</div>' +
-                    '<button onclick="handleAddToCart(' + p.id + ', \'' + p.nombre + '\', ' + p.precio + ', ' + p.requiere_salsa + ')" class="w-full btn-primary py-1.5 px-2 rounded-lg text-xs min-h-0">Agregar +</button>' +
+                    '<div class="text-red-600 font-black text-xs mb-1.5">$' + Number(p.precio).toFixed(2) + '</div>' +
+                    '<button type="button" onclick="handleAddToCart(' + Number(p.id) + ')" class="w-full btn-primary py-1.5 px-2 rounded-lg text-xs min-h-0">Agregar +</button>' +
                 '</div>';
             }).join("");
         }
 
-        async function handleAddToCart(id, nombre, precio, requiereSalsa) {
+        function abrirSeccion(idx) {
+            const g = catalogGrupos[idx];
+            if (!g) return;
+            catalogCat = g.nombre;
+            renderCatalog().then(() => document.getElementById("catalogHeader").scrollIntoView({ behavior: "smooth", block: "start" }));
+        }
+
+        function volverASecciones() {
+            catalogCat = null;
+            renderCatalog().then(() => document.getElementById("catalogHint").scrollIntoView({ behavior: "smooth", block: "start" }));
+        }
+
+        async function handleAddToCart(id) {
+            const prod = allProductsCache.find(p => Number(p.id) === Number(id));
+            if (!prod) return alert("No se encontró el producto. Actualiza el menú.");
+            const nombre = prod.nombre, precio = Number(prod.precio), requiereSalsa = prod.requiere_salsa;
             if (requiereSalsa) {
                 currentModalItem = { id: id, nombre: nombre, precio: precio };
                 document.getElementById("modalTitle").innerText = "Opciones para: " + nombre;
                 const salsas = await apiFetch("/salsas") || [];
-                
+
                 const select1 = document.getElementById("modalSauceSelect1");
                 const select2 = document.getElementById("modalSauceSelect2");
 
-                select1.innerHTML = salsas.map(s => '<option value="' + s.nombre + '">' + s.nombre + '</option>').join("");
-                select2.innerHTML = '<option value="">-- Ninguna (Solo 1 salsa) --</option>' + salsas.map(s => '<option value="' + s.nombre + '">' + s.nombre + '</option>').join("");
+                select1.innerHTML = salsas.map(s => '<option value="' + esc(s.nombre) + '">' + esc(s.nombre) + '</option>').join("");
+                select2.innerHTML = '<option value="">-- Ninguna (Solo 1 salsa) --</option>' + salsas.map(s => '<option value="' + esc(s.nombre) + '">' + esc(s.nombre) + '</option>').join("");
 
                 document.getElementById("sauceModal").classList.remove("hidden");
             } else {
@@ -878,7 +978,7 @@
                 totalItems += item.cantidad;
                 return '<div class="flex justify-between items-center bg-slate-100 p-2 rounded-lg text-xs border border-slate-200">' +
                     '<div class="flex flex-col max-w-[130px]">' +
-                        '<span class="font-bold text-slate-800 truncate">' + item.nombre + '</span>' +
+                        '<span class="font-bold text-slate-800 truncate">' + esc(item.nombre) + '</span>' +
                         '<span class="text-[10px] text-slate-500 font-semibold">$' + item.precio.toFixed(2) + ' c/u</span>' +
                     '</div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
@@ -897,14 +997,16 @@
             document.getElementById("mobileCartCount").innerText = totalItems + " items";
         }
 
+        let enviandoPedido = false;
         async function submitOrder() {
+            if (enviandoPedido) return;
             const client = document.getElementById("orderClient").value.trim();
             if (!client) return alert("Por favor ingresa tu Nombre o Número de Mesa.");
             if (cart.length === 0) return alert("El carrito está vacío. Agrega productos antes de enviar.");
 
             const cartConsolidado = consolidarItems(cart);
             const total = cartConsolidado.reduce((acc, i) => acc + (i.precio * i.cantidad), 0);
-            const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            const now = ahoraLocalStr();
 
             const meseroNombre = isCustomerMode ? "📱 Cliente QR" : currentUser.nombre;
             const clienteFinal = isCustomerMode ? "[QR] " + client : client;
@@ -924,23 +1026,29 @@
                 fecha_hora: now
             };
 
-            const res = await apiFetch("/pedidos", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(orderData)
-            });
+            enviandoPedido = true;
+            let res;
+            try {
+                res = await apiFetch("/pedidos", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(orderData)
+                });
+            } finally {
+                enviandoPedido = false;
+            }
 
             if (res && res.success) {
                 if (isCustomerMode) {
                     alert("🎉 ¡Tu pedido ha sido enviado con éxito a la cocina!");
                 } else {
-                    imprimirTicketCocina(res.id || 'NUEVO', client, cartConsolidado, currentUser.nombre, now);
+                    imprimirTicketCocina(res.id || 'NUEVO', client, cartConsolidado, currentUser.nombre, res.fecha_hora || now);
                 }
                 cart = []; tempFacturaData = null;
                 document.getElementById("facturaBadge").classList.add("hidden");
                 renderCart();
             } else {
-                alert("Error al enviar el pedido. Por favor intenta de nuevo.");
+                alert("Error al enviar el pedido. " + (lastApiError || "Por favor intenta de nuevo."));
             }
         }
 
@@ -948,7 +1056,7 @@
             const orders = await apiFetch("/pedidos") || [];
             const p = orders.find(x => x.id === orderId);
             if(p) {
-                const rawItems = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const rawItems = parseItems(p.items);
                 const items = consolidarItems(rawItems);
                 imprimirTicketCocina(p.id, p.cliente, items, p.mesero, p.fecha_hora, true);
             } else {
@@ -958,23 +1066,23 @@
 
         function imprimirTicketCocina(orderId, cliente, items, mesero, fechaHora, esReimpresion) {
             if (typeof esReimpresion === "undefined") esReimpresion = false;
-            const logoHtml = currentGlobalLogo ? '<img src="' + currentGlobalLogo + '" style="max-width: 100px; max-height: 50px; margin: 0 auto 5px auto; display: block; object-fit: contain;">' : '';
+            const logoHtml = currentGlobalLogo ? '<img src="' + esc(currentGlobalLogo) + '" style="max-width: 100px; max-height: 50px; margin: 0 auto 5px auto; display: block; object-fit: contain;">' : '';
 
             const itemsConsolidados = consolidarItems(items);
             const itemsHtml = itemsConsolidados.map(item => {
                 const qty = item.cantidad || 1;
                 return '<div style="font-size: 15px; font-weight: bold; margin: 6px 0; display: flex;">' +
                     '<span style="width: 35px;">' + qty + 'x</span>' +
-                    '<span style="flex: 1; word-break: break-word;">' + item.nombre + '</span>' +
+                    '<span style="flex: 1; word-break: break-word;">' + esc(item.nombre) + '</span>' +
                 '</div>';
             }).join("");
 
-            const ticketHTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ticket #' + orderId + '</title>' +
+            const ticketHTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ticket #' + esc(orderId) + '</title>' +
                 '<style>@page { size: 80mm auto; margin: 0mm; } body { font-family: "Courier New", Courier, monospace; width: 72mm; margin: 0 auto; padding: 5mm 0; color: #000; background: #fff; } .text-center { text-align: center; } .header { border-bottom: 2px dashed #000; padding-bottom: 5px; margin-bottom: 8px; } .title { font-size: 18px; font-weight: bold; margin: 0; } .subtitle { font-size: 14px; margin: 2px 0; } .reimpresion { font-size: 13px; font-weight: bold; background: #000; color: #fff; padding: 2px 4px; margin-top: 4px; display: inline-block; } .meta { font-size: 12px; margin-bottom: 6px; } .items { border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; } .footer { font-size: 11px; text-align: center; margin-top: 10px; }</style>' +
                 '</head><body>' +
-                '<div class="header text-center">' + logoHtml + '<div class="title">🔥 NEW HAVEN PEDIDO 🔥</div><div class="subtitle">ORDEN #' + orderId + '</div>' +
+                '<div class="header text-center">' + logoHtml + '<div class="title">🔥 NEW HAVEN PEDIDO 🔥</div><div class="subtitle">ORDEN #' + esc(orderId) + '</div>' +
                 (esReimpresion ? '<div class="reimpresion">** REIMPRESIÓN **</div>' : '') +
-                '</div><div class="meta"><div><strong>Mesa/Cliente:</strong> ' + cliente + '</div><div><strong>Atendido por:</strong> ' + mesero + '</div><div><strong>Fecha:</strong> ' + fechaHora + '</div></div>' +
+                '</div><div class="meta"><div><strong>Mesa/Cliente:</strong> ' + esc(cliente) + '</div><div><strong>Atendido por:</strong> ' + esc(mesero) + '</div><div><strong>Fecha:</strong> ' + esc(fechaHora) + '</div></div>' +
                 '<div class="items"><div style="font-size:12px; border-bottom:1px solid #000; padding-bottom:2px; margin-bottom:4px;"><strong>CANT. DESCRIPCIÓN</strong></div>' + itemsHtml + '</div>' +
                 '<div class="footer">*** FIN DE PEDIDO ***</div>' +
                 '<script>window.onload = function() { window.focus(); window.print(); setTimeout(function(){ window.close(); }, 500); };<\/script>' +
@@ -996,22 +1104,22 @@
             const pending = orders.filter(p => p.estado !== "cobrado" && p.estado !== "anulado");
             
             container.innerHTML = pending.map(p => {
-                const rawItems = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+                const rawItems = parseItems(p.items);
                 const itemsList = consolidarItems(rawItems);
                 
                 const itemsDetailHtml = itemsList.map(i => {
                     const qty = i.cantidad || 1;
                     const sub = i.precio * qty;
                     return '<div class="flex justify-between items-center text-[11px] py-0.5 border-b border-slate-100 last:border-0">' +
-                        '<span class="text-slate-800 font-medium"><b class="text-slate-900">' + qty + 'x</b> ' + i.nombre + '</span>' +
+                        '<span class="text-slate-800 font-medium"><b class="text-slate-900">' + qty + 'x</b> ' + esc(i.nombre) + '</span>' +
                         '<span class="text-slate-600 font-bold">$' + sub.toFixed(2) + '</span>' +
                     '</div>';
                 }).join("");
 
                 return '<div class="card p-3 space-y-2.5">' +
                     '<div class="flex justify-between items-center">' +
-                        '<span class="font-black text-sky-600 text-sm">Orden #' + p.id + ' - ' + p.cliente + '</span>' +
-                        '<span class="text-[11px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">' + p.mesero + '</span>' +
+                        '<span class="font-black text-sky-600 text-sm">Orden #' + p.id + ' - ' + esc(p.cliente) + '</span>' +
+                        '<span class="text-[11px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">' + esc(p.mesero) + '</span>' +
                     '</div>' +
 
                     '<div class="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-1">' +
@@ -1020,14 +1128,14 @@
                     '</div>' +
 
                     '<div class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded-lg space-y-0.5 border border-slate-200">' +
-                        '<div>Razón Social: <span class="text-slate-900 font-bold">' + (p.fact_razon || p.cliente) + '</span></div>' +
-                        '<div>RUC/CI: <span class="text-slate-900 font-bold">' + (p.fact_ruc || 'N/A') + '</span></div>' +
-                        '<div>Dir: <span class="text-slate-900 font-bold">' + (p.fact_dir || 'N/A') + '</span></div>' +
+                        '<div>Razón Social: <span class="text-slate-900 font-bold">' + esc(p.fact_razon || p.cliente) + '</span></div>' +
+                        '<div>RUC/CI: <span class="text-slate-900 font-bold">' + esc(p.fact_ruc || 'N/A') + '</span></div>' +
+                        '<div>Dir: <span class="text-slate-900 font-bold">' + esc(p.fact_dir || 'N/A') + '</span></div>' +
                     '</div>' +
 
                     '<div class="flex justify-between items-center bg-slate-900 text-white p-2.5 rounded-xl">' +
                         '<span class="text-xs font-bold uppercase tracking-wider">Monto Total:</span>' +
-                        '<span class="text-xl font-black text-emerald-400">$' + p.total.toFixed(2) + '</span>' +
+                        '<span class="text-xl font-black text-emerald-400">$' + Number(p.total).toFixed(2) + '</span>' +
                     '</div>' +
 
                     '<select id="payMethod_' + p.id + '" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 text-xs text-slate-800">' +
@@ -1050,7 +1158,7 @@
             currentEditingOrder = orders.find(x => x.id === orderId);
             if (!currentEditingOrder) return alert("No se encontró la orden.");
 
-            const rawItems = typeof currentEditingOrder.items === 'string' ? JSON.parse(currentEditingOrder.items) : [...currentEditingOrder.items];
+            const rawItems = parseItems(currentEditingOrder.items);
             currentEditingItems = consolidarItems(rawItems);
 
             document.getElementById("editOrderTitle").innerText = "✏️ Editar Pedido #" + currentEditingOrder.id + " - " + currentEditingOrder.cliente;
@@ -1060,7 +1168,7 @@
             }
             
             const select = document.getElementById("editAddProdSelect");
-            select.innerHTML = allProductsCache.map(p => '<option value="' + p.id + '">' + p.nombre + ' ($' + p.precio.toFixed(2) + ')</option>').join("");
+            select.innerHTML = allProductsCache.map(p => '<option value="' + Number(p.id) + '">' + esc(p.nombre) + ' ($' + Number(p.precio).toFixed(2) + ')</option>').join("");
 
             renderEditOrderItems();
             document.getElementById("editOrderModal").classList.remove("hidden");
@@ -1081,7 +1189,7 @@
                 total += subtotal;
                 return '<div class="flex justify-between items-center bg-slate-50 p-2 rounded-xl text-xs border border-slate-200">' +
                     '<div class="flex flex-col max-w-[180px]">' +
-                        '<span class="font-bold text-slate-800 truncate">' + item.nombre + '</span>' +
+                        '<span class="font-bold text-slate-800 truncate">' + esc(item.nombre) + '</span>' +
                         '<span class="text-[10px] text-slate-500 font-semibold">$' + item.precio.toFixed(2) + ' c/u</span>' +
                     '</div>' +
                     '<div class="flex items-center gap-2 shrink-0">' +
@@ -1127,6 +1235,19 @@
             if (!currentEditingOrder) return;
             if (currentEditingItems.length === 0) {
                 if (!confirm("El pedido quedó sin productos. ¿Deseas anular la orden?")) return;
+                const anul = await apiFetch("/pedidos/" + currentEditingOrder.id, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ estado: "anulado" })
+                });
+                if (anul && anul.success) {
+                    alert("✅ Pedido #" + currentEditingOrder.id + " anulado.");
+                    closeEditOrderModal();
+                    renderCaja();
+                } else {
+                    alert("No se pudo anular la orden. " + lastApiError);
+                }
+                return;
             }
 
             const itemsConsolidados = consolidarItems(currentEditingItems);
@@ -1146,17 +1267,28 @@
                 closeEditOrderModal();
                 renderCaja();
             } else {
-                alert("Error al actualizar la orden.");
+                alert("Error al actualizar la orden. " + lastApiError);
             }
         }
 
+        const cobrando = new Set();
         async function processPayment(orderId) {
-            const method = document.getElementById("payMethod_" + orderId).value;
-            await apiFetch("/pedidos/" + orderId, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ estado: "cobrado", metodo_pago: method })
-            });
+            if (cobrando.has(orderId)) return; // evita cobrar dos veces con doble clic
+            cobrando.add(orderId);
+            try {
+                const sel = document.getElementById("payMethod_" + orderId);
+                const method = sel ? sel.value : "Efectivo";
+                const res = await apiFetch("/pedidos/" + orderId, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ estado: "cobrado", metodo_pago: method })
+                });
+                if (!(res && res.success)) {
+                    alert("⚠️ No se pudo cobrar la orden #" + orderId + ". " + (lastApiError || "Revisa la conexión e inténtalo de nuevo."));
+                }
+            } finally {
+                cobrando.delete(orderId);
+            }
             renderCaja();
         }
 
@@ -1174,7 +1306,7 @@
                 renderReports();
                 renderCaja();
             } else {
-                alert("Error al anular el cobro.");
+                alert("Error al anular el cobro. " + lastApiError);
             }
         }
 
@@ -1184,12 +1316,12 @@
             const pending = orders.filter(p => p.estado === "pendiente");
 
             container.innerHTML = pending.map(p => {
-                const rawItems = JSON.parse(p.items);
+                const rawItems = parseItems(p.items);
                 const items = consolidarItems(rawItems);
                 return '<div class="card p-3 border-l-4 border-orange-500 space-y-2">' +
-                    '<div class="font-black text-orange-600 text-sm">Orden #' + p.id + ' - ' + p.cliente + '</div>' +
+                    '<div class="font-black text-orange-600 text-sm">Orden #' + p.id + ' - ' + esc(p.cliente) + '</div>' +
                     '<ul class="text-xs space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200 font-medium">' +
-                        items.map(i => '<li>• ' + (i.cantidad || 1) + 'x ' + i.nombre + '</li>').join("") +
+                        items.map(i => '<li>• ' + (i.cantidad || 1) + 'x ' + esc(i.nombre) + '</li>').join("") +
                     '</ul>' +
                     '<div class="flex gap-2">' +
                         '<button onclick="reimprimirPedidoPorId(' + p.id + ')" class="w-1/3 bg-slate-200 hover:bg-slate-300 font-bold py-2 rounded-xl text-xs text-slate-800 min-h-0">🖨 Ticket</button>' +
@@ -1200,18 +1332,19 @@
         }
 
         async function markKitchenReady(orderId) {
-            await apiFetch("/pedidos/" + orderId, {
+            const res = await apiFetch("/pedidos/" + orderId, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ estado: "listo" })
             });
+            if (!(res && res.success)) alert("⚠️ No se pudo marcar como listo. " + (lastApiError || "Revisa la conexión."));
             renderCocina();
         }
 
         async function renderReports() {
             const dateVal = document.getElementById("reportDate").value;
             let orders = await apiFetch("/pedidos") || [];
-            if(dateVal) orders = orders.filter(p => p.fecha_hora.startsWith(dateVal));
+            if(dateVal) orders = orders.filter(p => String(p.fecha_hora || "").startsWith(dateVal));
 
             const cobrados = orders.filter(p => p.estado === "cobrado");
             const totalVentas = cobrados.reduce((acc, p) => acc + p.total, 0);
@@ -1224,29 +1357,29 @@
 
             document.getElementById("paymentBreakdown").innerHTML = Object.keys(methods).length ? Object.entries(methods).map(([method, amt]) => {
                 return '<div class="bg-slate-50 p-2 rounded-xl text-center border border-slate-200">' +
-                    '<span class="text-[10px] text-slate-500 block mb-0.5 font-bold">' + method + '</span>' +
+                    '<span class="text-[10px] text-slate-500 block mb-0.5 font-bold">' + esc(method) + '</span>' +
                     '<span class="text-sm font-black text-slate-900">$' + amt.toFixed(2) + '</span>' +
                 '</div>';
             }).join("") : '<div class="text-slate-400 text-xs">Sin ventas registradas</div>';
 
             document.getElementById("reportTableBody").innerHTML = orders.map(p => {
-                const rawItems = JSON.parse(p.items);
+                const rawItems = parseItems(p.items);
                 const itemsConsolidados = consolidarItems(rawItems);
                 const itemsFormatted = itemsConsolidados.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
 
                 return '<tr>' +
                     '<td class="p-2 font-bold">#' + p.id + '</td>' +
-                    '<td class="p-2 text-[11px] text-slate-500">' + p.fecha_hora + '</td>' +
-                    '<td class="p-2">' + p.mesero + '</td>' +
-                    '<td class="p-2">' + (p.fact_razon || p.cliente) + '</td>' +
-                    '<td class="p-2">' + (p.fact_ruc || 'N/A') + '</td>' +
-                    '<td class="p-2">' + (p.fact_dir || 'N/A') + '</td>' +
-                    '<td class="p-2">' + (p.fact_phone || 'N/A') + '</td>' +
-                    '<td class="p-2">' + (p.fact_email || 'N/A') + '</td>' +
-                    '<td class="p-2 text-[11px] font-medium">' + itemsFormatted + '</td>' +
-                    '<td class="p-2">' + p.metodo_pago + '</td>' +
-                    '<td class="p-2 font-black text-emerald-600">$' + p.total.toFixed(2) + '</td>' +
-                    '<td class="p-2"><span class="px-2 py-0.5 text-[10px] rounded-full font-bold ' + (p.estado === 'cobrado' ? 'bg-emerald-100 text-emerald-700' : (p.estado === 'anulado' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700')) + '">' + p.estado + '</span></td>' +
+                    '<td class="p-2 text-[11px] text-slate-500">' + esc(p.fecha_hora) + '</td>' +
+                    '<td class="p-2">' + esc(p.mesero) + '</td>' +
+                    '<td class="p-2">' + esc(p.fact_razon || p.cliente) + '</td>' +
+                    '<td class="p-2">' + esc(p.fact_ruc || 'N/A') + '</td>' +
+                    '<td class="p-2">' + esc(p.fact_dir || 'N/A') + '</td>' +
+                    '<td class="p-2">' + esc(p.fact_phone || 'N/A') + '</td>' +
+                    '<td class="p-2">' + esc(p.fact_email || 'N/A') + '</td>' +
+                    '<td class="p-2 text-[11px] font-medium">' + esc(itemsFormatted) + '</td>' +
+                    '<td class="p-2">' + esc(p.metodo_pago) + '</td>' +
+                    '<td class="p-2 font-black text-emerald-600">$' + Number(p.total).toFixed(2) + '</td>' +
+                    '<td class="p-2"><span class="px-2 py-0.5 text-[10px] rounded-full font-bold ' + (p.estado === 'cobrado' ? 'bg-emerald-100 text-emerald-700' : (p.estado === 'anulado' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700')) + '">' + esc(p.estado) + '</span></td>' +
                     '<td class="p-2 flex items-center gap-1">' +
                         '<button onclick="reimprimirPedidoPorId(' + p.id + ')" class="bg-slate-200 text-slate-800 text-[11px] px-2 py-1 rounded-lg font-bold min-h-0">🖨 Ticket</button>' +
                         (p.estado === 'cobrado' ? '<button onclick="anularCobro(' + p.id + ')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[11px] px-2 py-1 rounded-lg font-bold min-h-0">🗑️ Anular</button>' : '') +
@@ -1261,7 +1394,7 @@
             const dateVal = document.getElementById("reportDate").value;
 
             let orders = await apiFetch("/pedidos") || [];
-            if(dateVal) orders = orders.filter(p => p.fecha_hora.startsWith(dateVal));
+            if(dateVal) orders = orders.filter(p => String(p.fecha_hora || "").startsWith(dateVal));
 
             const conFactura = orders.filter(p => p.estado === "cobrado" && p.fact_ruc && p.fact_ruc !== "Consumidor Final");
             if (conFactura.length === 0) return alert("No existen ventas cobradas con datos de facturación.");
@@ -1278,14 +1411,14 @@
             let totalVentas = 0;
             const rows = conFactura.map(p => {
                 totalVentas += p.total;
-                const rawItems = JSON.parse(p.items);
+                const rawItems = parseItems(p.items);
                 const itemsConsolidados = consolidarItems(rawItems);
                 const itemsText = itemsConsolidados.map(i => (i.cantidad || 1) + 'x ' + i.nombre).join(", ");
 
                 return [
                     "#" + p.id, p.fecha_hora, p.fact_razon,
                     p.fact_ruc, p.fact_dir || 'N/A', p.fact_phone || 'N/A',
-                    p.fact_email || 'N/A', itemsText, p.metodo_pago, "$" + p.total.toFixed(2)
+                    p.fact_email || 'N/A', itemsText, p.metodo_pago, "$" + Number(p.total).toFixed(2)
                 ];
             });
 
@@ -1324,7 +1457,7 @@
             if (!printWin) return alert("Permite las ventanas emergentes para ver el menú.");
 
             const logoHtml = currentGlobalLogo 
-                ? `<img src="${currentGlobalLogo}" style="max-height: 70px; margin: 0 auto 8px auto; display: block; object-fit: contain;">` 
+                ? `<img src="${esc(currentGlobalLogo)}" style="max-height: 70px; margin: 0 auto 8px auto; display: block; object-fit: contain;">` 
                 : '<div style="font-size: 32px; margin-bottom: 4px;">⚡</div>';
 
             let sectionsHtml = '';
@@ -1333,15 +1466,15 @@
                 if (itemsCat.length > 0) {
                     sectionsHtml += `
                         <div class="menu-section">
-                            <h2 class="section-title">${c.nombre.toUpperCase()}</h2>
+                            <h2 class="section-title">${esc(c.nombre.toUpperCase())}</h2>
                             <div class="items-grid">
                                 ${itemsCat.map(p => `
                                     <div class="item-card">
                                         <div class="item-header">
-                                            <span class="item-name">${p.nombre}</span>
+                                            <span class="item-name">${esc(p.nombre)}</span>
                                             <span class="item-price">$${Number(p.precio).toFixed(2)}</span>
                                         </div>
-                                        ${p.descripcion ? `<p class="item-desc">${p.descripcion}</p>` : ''}
+                                        ${p.descripcion ? `<p class="item-desc">${esc(p.descripcion)}</p>` : ''}
                                     </div>
                                 `).join('')}
                             </div>
@@ -1359,10 +1492,10 @@
                             ${sinCat.map(p => `
                                 <div class="item-card">
                                     <div class="item-header">
-                                        <span class="item-name">${p.nombre}</span>
+                                        <span class="item-name">${esc(p.nombre)}</span>
                                         <span class="item-price">$${Number(p.precio).toFixed(2)}</span>
                                     </div>
-                                    ${p.descripcion ? `<p class="item-desc">${p.descripcion}</p>` : ''}
+                                    ${p.descripcion ? `<p class="item-desc">${esc(p.descripcion)}</p>` : ''}
                                 </div>
                             `).join('')}
                         </div>
@@ -1414,7 +1547,7 @@
         function imprimirCodigosQR() {
             const count = parseInt(document.getElementById("qrTableCount").value) || 10;
             const baseUrl = window.location.origin + window.location.pathname;
-            const logoHtml = currentGlobalLogo ? '<img src="' + currentGlobalLogo + '" style="max-width: 70px; max-height: 40px; margin: 0 auto 5px auto; display: block; object-fit: contain;">' : '';
+            const logoHtml = currentGlobalLogo ? '<img src="' + esc(currentGlobalLogo) + '" style="max-width: 70px; max-height: 40px; margin: 0 auto 5px auto; display: block; object-fit: contain;">' : '';
 
             const printWin = window.open('', '_blank', 'width=800,height=900');
             if (!printWin) return alert("Por favor permite las ventanas emergentes para abrir la hoja de impresión.");
@@ -1448,17 +1581,17 @@
             const catSelect = document.getElementById("newProdCategory");
 
             const cats = await apiFetch("/categorias") || [];
-            catSelect.innerHTML = cats.map(c => '<option value="' + c.nombre + '">' + c.nombre + '</option>').join("");
+            catSelect.innerHTML = cats.map(c => '<option value="' + esc(c.nombre) + '">' + esc(c.nombre) + '</option>').join("");
 
             const prods = await apiFetch("/productos") || [];
             allProductsCache = prods;
             table.innerHTML = prods.map(p => {
                 return '<tr>' +
-                    '<td class="p-2">' + (p.imagen ? '<img src="' + p.imagen + '" class="w-8 h-8 object-cover rounded-md">' : '<span class="text-xs text-slate-400">Sin Foto</span>') + '</td>' +
-                    '<td class="p-2 font-bold">' + p.nombre + '</td>' +
-                    '<td class="p-2 text-xs text-slate-500">' + (p.descripcion || '-') + '</td>' +
-                    '<td class="p-2 text-red-600 font-black">$' + p.precio.toFixed(2) + '</td>' +
-                    '<td class="p-2"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold">' + p.categoria + '</span></td>' +
+                    '<td class="p-2">' + (p.imagen ? '<img src="' + esc(p.imagen) + '" class="w-8 h-8 object-cover rounded-md">' : '<span class="text-xs text-slate-400">Sin Foto</span>') + '</td>' +
+                    '<td class="p-2 font-bold">' + esc(p.nombre) + '</td>' +
+                    '<td class="p-2 text-xs text-slate-500">' + esc(p.descripcion || '-') + '</td>' +
+                    '<td class="p-2 text-red-600 font-black">$' + Number(p.precio).toFixed(2) + '</td>' +
+                    '<td class="p-2"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold">' + esc(p.categoria) + '</span></td>' +
                     '<td class="p-2">' + (p.requiere_salsa ? '✅ Sí' : '❌ No') + '</td>' +
                     '<td class="p-2 flex items-center gap-1.5">' +
                         '<button onclick="openEditProductModal(' + p.id + ')" class="text-sky-600 font-bold text-xs bg-sky-50 px-2 py-1 rounded-lg border border-sky-200 hover:bg-sky-100 min-h-0">✏️ Editar</button>' +
@@ -1474,7 +1607,7 @@
 
             const cats = await apiFetch("/categorias") || [];
             const catSelect = document.getElementById("editProdCategory");
-            catSelect.innerHTML = cats.map(c => `<option value="${c.nombre}">${c.nombre}</option>`).join("");
+            catSelect.innerHTML = cats.map(c => `<option value="${esc(c.nombre)}">${esc(c.nombre)}</option>`).join("");
 
             document.getElementById("editProdId").value = currentEditingProductObj.id;
             document.getElementById("editProdName").value = currentEditingProductObj.nombre;
@@ -1531,7 +1664,7 @@
                     renderCatalog();
                 }
             } else {
-                alert("Error al actualizar el producto.");
+                alert("Error al actualizar el producto. " + lastApiError);
             }
         }
 
@@ -1548,11 +1681,12 @@
             let imageBase64 = "";
             if (imageFile) imageBase64 = await convertFileToBase64(imageFile);
 
-            await apiFetch("/productos", {
+            const resProd = await apiFetch("/productos", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ nombre: name, descripcion: desc, precio: price, categoria: category, requiere_salsa: requiresSauce, imagen: imageBase64 })
             });
+            if (!(resProd && resProd.success)) return alert("No se pudo guardar el producto. " + lastApiError);
 
             document.getElementById("newProdName").value = "";
             document.getElementById("newProdDesc").value = "";
@@ -1691,33 +1825,39 @@
             renderProductsTable();
         }
 
+        let usersCache = [];
+
         async function renderUsersTable() {
             const table = document.getElementById("usersTableBody");
-            const users = await apiFetch("/usuarios") || [];
-            table.innerHTML = users.map(u => {
+            usersCache = await apiFetch("/usuarios") || [];
+            table.innerHTML = usersCache.map((u, idx) => {
                 return '<tr>' +
-                    '<td class="p-2 font-bold">' + u.nombre + '</td>' +
-                    '<td class="p-2 font-mono text-red-600 font-bold">' + u.usuario + '</td>' +
-                    '<td class="p-2"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold uppercase">' + u.rol + '</span></td>' +
+                    '<td class="p-2 font-bold">' + esc(u.nombre) + '</td>' +
+                    '<td class="p-2 font-mono text-red-600 font-bold">' + esc(u.usuario) + '</td>' +
+                    '<td class="p-2"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-bold uppercase">' + esc(u.rol) + '</span></td>' +
                     '<td class="p-2 flex items-center gap-1.5">' +
-                        '<button onclick="changeUserPassword(\'' + u.usuario + '\', \'' + u.nombre + '\', \'' + u.rol + '\')" class="text-sky-600 font-bold text-xs min-h-0 bg-sky-50 px-2 py-1 rounded-lg border border-sky-200">🔑 Clave</button>' +
-                        '<button onclick="deleteUser(\'' + u.usuario + '\')" class="text-red-600 font-bold text-xs min-h-0 px-1">Eliminar</button>' +
+                        '<button onclick="changeUserPassword(' + idx + ')" class="text-sky-600 font-bold text-xs min-h-0 bg-sky-50 px-2 py-1 rounded-lg border border-sky-200">🔑 Clave</button>' +
+                        '<button onclick="deleteUser(' + idx + ')" class="text-red-600 font-bold text-xs min-h-0 px-1">Eliminar</button>' +
                     '</td>' +
                 '</tr>';
             }).join("");
         }
 
-        async function changeUserPassword(username, name, role) {
-            const newPass = prompt("Ingresa la nueva contraseña para el usuario \"" + username + "\" (" + name + "):");
+        async function changeUserPassword(idx) {
+            const u = usersCache[idx];
+            if (!u) return;
+            const newPass = prompt("Ingresa la nueva contraseña para el usuario \"" + u.usuario + "\" (" + u.nombre + "):");
             if (!newPass || !newPass.trim()) return;
+            if (newPass.trim().length < 4) return alert("La contraseña debe tener al menos 4 caracteres.");
 
-            await apiFetch("/usuarios", {
+            const res = await apiFetch("/usuarios", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ usuario: username, clave: newPass.trim(), nombre: name, rol: role })
+                body: JSON.stringify({ usuario: u.usuario, clave: newPass.trim(), nombre: u.nombre, rol: u.rol })
             });
 
-            alert("✅ La contraseña de " + username + " ha sido actualizada exitosamente.");
+            if (res && res.success) alert("✅ La contraseña de " + u.usuario + " ha sido actualizada exitosamente.");
+            else alert("No se pudo cambiar la contraseña. " + lastApiError);
             renderUsersTable();
         }
 
@@ -1728,12 +1868,14 @@
             const role = document.getElementById("newRole").value;
 
             if(!name || !username || !pass) return alert("Completa todos los campos.");
+            if (pass.length < 4) return alert("La contraseña debe tener al menos 4 caracteres.");
 
-            await apiFetch("/usuarios", {
+            const res = await apiFetch("/usuarios", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ usuario: username, clave: pass, nombre: name, rol: role })
             });
+            if (!(res && res.success)) return alert("No se pudo guardar el usuario. " + lastApiError);
 
             document.getElementById("newFullName").value = "";
             document.getElementById("newUsername").value = "";
@@ -1741,10 +1883,14 @@
             renderUsersTable();
         }
 
-        async function deleteUser(username) {
-            if(!confirm("¿Seguro que deseas eliminar el usuario \"" + username + "\"?")) return;
+        async function deleteUser(idx) {
+            const u = usersCache[idx];
+            if (!u) return;
+            if (currentUser && currentUser.usuario === u.usuario) return alert("No puedes eliminar tu propio usuario mientras estás con la sesión abierta.");
+            if(!confirm("¿Seguro que deseas eliminar el usuario \"" + u.usuario + "\"?")) return;
 
-            await apiFetch("/usuarios/" + username, { method: "DELETE" });
+            const res = await apiFetch("/usuarios/" + encodeURIComponent(u.usuario), { method: "DELETE" });
+            if (!(res && res.success)) alert("No se pudo eliminar. " + lastApiError);
             renderUsersTable();
         }
 
@@ -1753,7 +1899,7 @@
             const cats = await apiFetch("/categorias") || [];
             list.innerHTML = cats.map(c => {
                 return '<li class="py-2 flex justify-between items-center font-medium">' +
-                    '<span>' + c.nombre + '</span>' +
+                    '<span>' + esc(c.nombre) + '</span>' +
                     '<button onclick="deleteCategory(' + c.id + ')" class="text-red-600 font-bold text-xs min-h-0">Eliminar</button>' +
                 '</li>';
             }).join("");
@@ -1786,7 +1932,7 @@
             const sauces = await apiFetch("/salsas") || [];
             list.innerHTML = sauces.map(s => {
                 return '<li class="py-2 flex justify-between items-center font-medium">' +
-                    '<span>' + s.nombre + '</span>' +
+                    '<span>' + esc(s.nombre) + '</span>' +
                     '<button onclick="deleteSauce(' + s.id + ')" class="text-red-600 font-bold text-xs min-h-0">Eliminar</button>' +
                 '</li>';
             }).join("");
