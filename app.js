@@ -22,7 +22,7 @@ const espera = m => m < 1 ? "ahora" : m < 60 ? m + " min" : `${Math.floor(m / 60
 const bonita = iso => { const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; };
 
 const TRAZOS = {
-  mas: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', lupa: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  atras: '<path d="M19 12H5M11 6l-6 6 6 6"/>', mas: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', lupa: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   Pedido: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', Cocina: '<path d="M12 3c1 4 6 5 6 11a6 6 0 01-12 0c0-3 2-4 2-7 2 1 3 2 4 4 1-2 1-5 0-8z"/>', Caja: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v6M18 9v6"/>',
   Ventas: '<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>', Ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', salir: '<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>',
   impresora: '<path d="M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z"/>', lapiz: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', basura: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', sube: '<path d="M12 19V5M6 11l6-6 6 6"/>', baja: '<path d="M12 5v14M6 13l6 6 6-6"/>', sonido: '<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/>', mudo: '<path d="M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4"/>', llave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'
@@ -153,22 +153,34 @@ function htmlCarta() {
   const g = gruposDeCarta();
   if (!g.length) return `<div class="vacio"><strong>La carta está vacía</strong>Agregue productos en Ajustes.</div>`;
   return `<div class="herramientas"><div class="buscar">${ico("lupa")}<input class="entrada" type="search" id="buscar" placeholder="Buscar en la carta" aria-label="Buscar en la carta" autocomplete="off"></div>
-    <nav class="secciones" aria-label="Secciones de la carta">${g.map((s, i) => `<button data-a="irSeccion" data-i="${i}" aria-current="${!i}">${esc(s.nombre)}</button>`).join("")}</nav></div>
-    ${g.map((s, i) => `<section class="seccion" id="sec-${i}"><h2>${esc(s.nombre)}</h2><div class="platos">${s.items.map(p => `<article class="plato${agotado(p.id) ? " agotado" : ""}" data-p="${p.id}" data-t="${esc(plano(p.nombre + " " + (p.descripcion || "") + " " + s.nombre))}">
+    <div class="volver oculto" id="volver"><button class="btn chico" data-a="regresar">${ico("atras")} Regresar</button><h2></h2></div></div>
+    <div id="indice"><h2>¿Qué se le antoja?</h2><div class="cajones">${g.map((s, i) => `<button class="cajon" data-a="abrirSeccion" data-i="${i}"><span class="dibujo" aria-hidden="true">${dibujo(s.nombre)}</span><b>${esc(s.nombre)}</b><small>${plural(s.items.length, "producto", "productos")}</small></button>`).join("")}</div></div>
+    ${g.map((s, i) => `<section class="seccion oculto" id="sec-${i}" data-n="${esc(s.nombre)}"><h2>${esc(s.nombre)}</h2><div class="platos">${s.items.map(p => `<article class="plato${agotado(p.id) ? " agotado" : ""}" data-p="${p.id}" data-t="${esc(plano(p.nombre + " " + (p.descripcion || "") + " " + s.nombre))}">
       ${p.imagen ? `<img src="${esc(p.imagen)}" alt="" loading="lazy">` : ""}<div class="datos"><h3>${esc(p.nombre)}</h3>${p.descripcion ? `<p class="desc">${esc(p.descripcion)}</p>` : ""}<span class="precio">${plata(p.precio)}</span></div><div class="ctl">${controlDe(p)}</div></article>`).join("")}</div></section>`).join("")}
+    <button class="btn ancho oculto" id="otra" data-a="regresar">Elegir otra sección</button>
     <div class="vacio oculto" id="sinres"><strong>No encontramos eso</strong>Pruebe con otra palabra, por ejemplo «pizza» o «cola».</div>`;
 }
-let espia = null;
-function vigilarSecciones() {
-  espia && espia.disconnect();
-  espia = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; const i = e.target.id.slice(4); $$(".secciones button").forEach(b => { const a = b.dataset.i === i; if (a && b.getAttribute("aria-current") !== "true") b.parentNode.scrollTo({ left: b.offsetLeft - 60, behavior: "smooth" }); b.setAttribute("aria-current", a); }); }), { rootMargin: "-190px 0px -65% 0px" });
-  $$(".seccion").forEach(s => espia.observe(s));
+// La carta tiene dos pasos: primero las secciones; al tocar una, solo sus productos.
+let seccionAbierta = null;
+function pintarCarta() {
+  if (!$("#indice")) return;
+  const q = ($("#buscar") || {}).value || "", p = plano(q).trim().split(/\s+/).filter(Boolean); let hay = 0;
+  if (seccionAbierta && !$$(".seccion").some(s => s.dataset.n === seccionAbierta)) seccionAbierta = null;
+  $$(".seccion").forEach(s => {
+    let n = 0; $$(".plato", s).forEach(a => { const v = p.every(x => a.dataset.t.includes(x)); a.classList.toggle("oculto", !v); n += v; });
+    const ver = p.length ? n > 0 : s.dataset.n === seccionAbierta; s.classList.toggle("oculto", !ver); s.classList.toggle("abierta", !p.length); if (ver) hay += n;   // al buscar se muestran todas las secciones
+  });
+  const dentro = !p.length && !!seccionAbierta;
+  $("#indice").classList.toggle("oculto", !!p.length || dentro); $("#sinres").classList.toggle("oculto", !p.length || hay > 0);
+  $("#volver").classList.toggle("oculto", !dentro); $("#otra").classList.toggle("oculto", !dentro); if (dentro) $("#volver h2").textContent = seccionAbierta;
 }
-function filtrarCarta(q) {
-  const p = plano(q).trim().split(/\s+/).filter(Boolean); let hay = 0;
-  $$(".seccion").forEach(s => { let n = 0; $$(".plato", s).forEach(a => { const v = p.every(x => a.dataset.t.includes(x)); a.classList.toggle("oculto", !v); n += v; }); s.classList.toggle("oculto", !n); hay += n; });
-  $("#sinres").classList.toggle("oculto", !!hay); $(".secciones").classList.toggle("oculto", !!p.length);
+function irASeccion(nombre) {
+  seccionAbierta = nombre; const b = $("#buscar"); if (b) b.value = ""; pintarCarta();
+  const t = $(".cliente .queso"); scrollTo(0, t && scrollY > t.offsetHeight ? t.offsetHeight : t ? scrollY : 0);
 }
+// El botón "atrás" del celular también regresa a las secciones
+addEventListener("popstate", e => { if ($("#indice")) irASeccion((e.state && e.state.sec) || null); });
+function dibujo(n) { const t = plano(n), m = [["pizza", "🍕"], ["hamburg", "🍔"], ["alita", "🍗"], ["pollo", "🍗"], ["salchi", "🌭"], ["hot dog", "🌭"], ["acompan", "🍟"], ["papa", "🍟"], ["jugo", "🧃"], ["batido", "🥤"], ["cerveza", "🍺"], ["caliente", "☕"], ["caf", "☕"], ["bebida", "🥤"], ["gaseosa", "🥤"], ["postre", "🍰"], ["helado", "🍨"], ["ensalada", "🥗"], ["sopa", "🍲"], ["sand", "🥪"], ["combo", "🎁"], ["desayuno", "🍳"], ["carne", "🥩"], ["parrilla", "🥩"], ["pescado", "🐟"], ["marisco", "🦐"], ["taco", "🌮"], ["pasta", "🍝"]]; return (m.find(([k]) => t.includes(k)) || [0, "🍽️"])[1]; }
 const cuantasMesas = () => Math.min(60, Math.max(1, Number(carta.config.num_mesas) || 10));
 function htmlComanda() {
   const lineas = carrito.map((i, n) => { const p = partir(i.nombre); return `<li><div class="q"><b>${esc(p.base)}</b>${p.extra.map(x => `<small>${esc(x)}</small>`).join("")}<span class="v">${plata(i.precio * i.cantidad)}</span></div><div class="pasos"><button data-a="linea" data-n="${n}" data-d="-1" aria-label="Quitar uno">${ico("menos")}</button><b>${i.cantidad}</b><button data-a="linea" data-n="${n}" data-d="1" aria-label="Agregar uno">${ico("mas")}</button></div></li>`; }).join("");
@@ -238,7 +250,7 @@ function mostrarCliente() {
   clearTimeout(relojSigue); document.title = nombreLocal(); revisarCarrito();
   const mios = leer("nh_mios", []).filter(x => x.cod && Date.now() - x.t < 6 * 3600e3);
   $("#app").innerHTML = `<div class="cliente"><header class="queso"><div class="marca"><img src="${esc(logo())}" alt=""><div style="flex:1"><h1>${esc(nombreLocal())}</h1><p>${mesaQR === "qr" ? "Pida desde su celular" : "Mesa " + esc(mesaQR)}</p></div>${mios.length ? `<button class="btn chico" data-a="seguir">Ver cómo va</button>` : ""}</div></header><main class="pedir conpedido">${htmlPedir()}</main></div>`;
-  pintarPedido(); vigilarSecciones();
+  pintarPedido(); pintarCarta();
 }
 let relojSigue = null;
 async function mostrarSeguimiento() {
@@ -279,7 +291,7 @@ function ir(v) {
   const m = $("#vista"); m.className = "vista" + (v === "Pedido" ? " pedir conpedido" : ""); m.innerHTML = `<p class="cargando">Cargando…</p>`;
   ({ Pedido: verPedir, Cocina: verCocina, Caja: verCaja, Ventas: verVentas, Ajustes: verAjustes })[v]();
 }
-function verPedir() { $("#vista").innerHTML = htmlPedir(); pintarPedido(); vigilarSecciones(); }
+function verPedir() { $("#vista").innerHTML = htmlPedir(); pintarPedido(); pintarCarta(); }
 
 // Campana suave cuando entra un pedido
 let audio = null; const conSonido = () => leer("nh_sonido", true);
@@ -467,13 +479,13 @@ const prodDe = b => carta.productos.find(p => p.id === Number(b.dataset.id));
 const ACC = {
   cerrar: b => b.closest("dialog").close(), salir: async () => { if (await preguntar("Cerrar sesión", "Tendrá que ingresar otra vez con su contraseña.", "Cerrar sesión")) salir(); }, ir: b => ir(b.dataset.v), reintentar: () => refrescar(true),
   instalar: async () => { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; $("#instalar")?.classList.add("oculto"); } },
-  irSeccion: b => $("#sec-" + b.dataset.i).scrollIntoView({ behavior: "smooth" }),
+  abrirSeccion: b => { const n = $("#sec-" + b.dataset.i).dataset.n; history.pushState({ sec: n }, ""); irASeccion(n); }, regresar: () => { if (history.state && history.state.sec) history.back(); else irASeccion(null); },
   agregar: b => { const p = prodDe(b); if (!p) return; gruposDeOpciones(p).length ? elegirOpciones(p) : cambiarCarrito(p.nombre, Number(p.precio), 1, p.id); }, menos: b => { const p = prodDe(b); p && cambiarCarrito(p.nombre, Number(p.precio), -1, p.id); },
   linea: b => { const i = carrito[b.dataset.n]; i && cambiarCarrito(i.nombre, i.precio, Number(b.dataset.d), i.id); if (!carrito.length) $("dialog .comanda")?.closest("dialog").close(); },
   verPedido: () => { const d = ventana("Pedido", "", {}); d.innerHTML = `<div class="comanda" style="display:flex;flex-direction:column;min-height:0;flex:1"></div><button class="cerrar" data-a="cerrar" aria-label="Cerrar" style="position:absolute;top:12px;right:12px">${ico("x")}</button>`; const c = $(".comanda", d); c.innerHTML = htmlComanda(); $(".cuerpo", c).style.paddingTop = "22px"; $("footer", c).style.cssText = "padding:14px 20px max(18px,env(safe-area-inset-bottom));border-top:1px solid var(--linea);display:grid;gap:10px"; },
   mesa: b => { quien = quien === b.dataset.m ? "" : b.dataset.m; pintarPedido(-1); }, factura: () => pedirFactura(factura, v => { factura = v; pintarPedido(-1); }), enviar: b => enviarPedido(b),
   especial: () => { const d = ventana("Fuera de carta", `<form class="pila" id="fe"><label class="campo"><span>¿Qué es?</span><input name="n" maxlength="100" required></label><label class="campo"><span>Precio</span><input name="p" type="number" inputmode="decimal" step="0.01" min="0.01" max="5000" required></label></form>`, { pie: `<button class="btn ppal ancho" form="fe">Agregar al pedido</button>` }); $("form", d).onsubmit = e => { e.preventDefault(); const f = e.target; d.close(); cambiarCarrito(f.n.value.trim(), red(parseFloat(f.p.value)), 1); }; },
-  seguir: () => mostrarSeguimiento(), pedirMas: () => { recuperarCarrito(); mostrarCliente(); scrollTo(0, 0); },
+  seguir: () => mostrarSeguimiento(), pedirMas: () => { seccionAbierta = null; recuperarCarrito(); mostrarCliente(); scrollTo(0, 0); },
   sonido: () => { guardar("nh_sonido", !conSonido()); campana(); pintarCocina(); }, ticket: b => { const p = activos.find(x => x.id === Number(b.dataset.id)); p && imprimirTicket(p, true); }, ticketVenta: b => { const p = ventas.find(x => x.id === Number(b.dataset.id)); p && imprimirTicket(p, true); },
   listo: b => ocupado(b, async () => { const id = Number(b.dataset.id), p = activos.find(x => x.id === id); if (!(await api("/pedidos/" + id, "PUT", { estado: "listo" }))) { falla("No se marcó."); return refrescar(true); } aviso(`${quienPide(p)} listo.`, { boton: "Deshacer", dura: 7000, alTocar: async () => { if (!(await api("/pedidos/" + id, "PUT", { estado: "pendiente" }))) falla("No se pudo deshacer."); refrescar(true); } }); await refrescar(true); }),
   cobrar: b => cobrar(b.dataset.c), editar: b => editarPedido(Number(b.dataset.id)),
@@ -486,7 +498,7 @@ const ACC = {
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && ACC[b.dataset.a]) ACC[b.dataset.a](b); });
 document.addEventListener("input", e => {
-  if (e.target.id === "buscar") filtrarCarta(e.target.value);
+  if (e.target.id === "buscar") pintarCarta();
   if (e.target.id === "quien") { quien = e.target.value; if (!mesaQR) $$(".mesas [aria-pressed=true]").forEach(b => b.setAttribute("aria-pressed", false)); }
   if (e.target.id === "buscar-adm") { const q = plano(e.target.value); $$("[data-g]").forEach(g => { let n = 0; $$(".renglon", g).forEach(r => { const v = r.dataset.t.includes(q); r.classList.toggle("oculto", !v); n += v; }); g.classList.toggle("oculto", !n); }); }
 });

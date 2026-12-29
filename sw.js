@@ -1,7 +1,7 @@
 // Service worker simple: siempre intenta la red primero (así nunca se queda con una versión vieja)
 // y solo usa la copia guardada si no hay internet. No guarda nada de /api (los datos siempre son en vivo).
-const CACHE = 'newhaven-pos-v2';
-const BASE = ['./', './index.html', './app.css?v=2', './app.js?v=2', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'newhaven-pos-v3';
+const BASE = ['./', './index.html', './app.css?v=3', './app.js?v=3', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).catch(() => {}));
