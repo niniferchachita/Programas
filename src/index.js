@@ -117,10 +117,28 @@ function itemsValidos(raw) {
     const precio = Number(it?.precio);
     const nombre = texto(it?.nombre, 200);
     if (!nombre || !isFinite(precio) || precio < 0 || precio > 5000 || cantidad < 1 || cantidad > 200) return null;
-    limpio.push({ nombre, precio: Math.round(precio * 100) / 100, cantidad });
+    const id = Number(it?.id);
+    limpio.push({ nombre, precio: Math.round(precio * 100) / 100, cantidad, ...(Number.isInteger(id) && id > 0 ? { id } : {}) });
   }
   return limpio;
 }
+// Pedido de un cliente por QR: el precio lo pone la carta, no el celular del cliente
+async function preciosDeCarta(env, items) {
+  const { results } = await env.DB.prepare("SELECT id, nombre, precio FROM productos").all();
+  const fila = await env.DB.prepare("SELECT valor FROM config WHERE clave = 'agotados'").first();
+  let agotados = [];
+  try { agotados = JSON.parse((fila && fila.valor) || "[]").map(Number); } catch (e) {}
+  // El nombre puede traer opciones al final: "Classic Burger [BBQ] (sin cebolla)"
+  const coincide = (p, it) => it.nombre === p.nombre || it.nombre.startsWith(p.nombre + " [");
+  for (const it of items) {
+    const prod = (results || []).filter((p) => (!it.id || p.id === it.id) && coincide(p, it)).sort((a, b) => b.nombre.length - a.nombre.length)[0];
+    if (!prod) return "Un producto cambió en la carta. Actualiza la página y vuelve a pedirlo.";
+    if (agotados.includes(prod.id)) return prod.nombre + " se agotó. Quítalo del pedido para continuar.";
+    it.precio = Math.round(Number(prod.precio) * 100) / 100;
+  }
+  return null;
+}
+const ES_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const totalDe = (items) => Math.round(items.reduce((a, i) => a + i.precio * i.cantidad, 0) * 100) / 100;
 const idDe = (path) => decodeURIComponent(path.split("/")[3] || "");
 
@@ -161,8 +179,22 @@ export default {
       // ========== PEDIDOS ==========
       if (path === "/api/pedidos" && method === "GET") {
         if ((bloqueo = exige())) return bloqueo;
-        const { results } = await env.DB.prepare("SELECT * FROM pedidos ORDER BY id DESC").all();
+        // ?activos=1 -> solo cocina y caja; ?desde=&hasta= -> reportes por fechas
+        const desde = url.searchParams.get("desde") || "", hasta = url.searchParams.get("hasta") || "";
+        let q;
+        if (url.searchParams.get("activos") === "1") q = env.DB.prepare("SELECT * FROM pedidos WHERE estado IN ('pendiente', 'listo') ORDER BY id DESC");
+        else if (ES_FECHA.test(desde) && ES_FECHA.test(hasta)) q = env.DB.prepare("SELECT * FROM pedidos WHERE fecha_hora >= ? AND fecha_hora <= ? ORDER BY id DESC").bind(desde, hasta + " 23:59:59");
+        else q = env.DB.prepare("SELECT * FROM pedidos ORDER BY id DESC");
+        const { results } = await q.all();
         return json(results || []);
+      }
+
+      // Público: el cliente ve cómo va su pedido. El código va firmado, así nadie puede mirar pedidos ajenos.
+      if (path.startsWith("/api/seguimiento/") && method === "GET") {
+        const [id, firma] = idDe(path).split(".");
+        if (!id || !firma || !igual((await firmar(env, "pedido:" + id)).slice(0, 22), firma)) return json({ error: "Pedido no encontrado" }, 404);
+        const p = await env.DB.prepare("SELECT id, estado, total, fecha_hora FROM pedidos WHERE id = ?").bind(id).first();
+        return p ? json(p) : json({ error: "Pedido no encontrado" }, 404);
       }
 
       if (path === "/api/pedidos" && method === "POST") {
@@ -170,6 +202,10 @@ export default {
         const b = await request.json().catch(() => ({}));
         const items = itemsValidos(b.items);
         if (!items || !items.length) return json({ error: "Pedido sin productos válidos" }, 400);
+        if (!user) {
+          const problema = await preciosDeCarta(env, items);
+          if (problema) return json({ error: problema }, 409);
+        }
         const total = totalDe(items);
         if (total > 5000) return json({ error: "Monto demasiado alto" }, 400);
         const cliente = texto(b.cliente, 80, "Cliente General");
@@ -189,7 +225,8 @@ export default {
           mesero,
           ahoraEcuador()
         ).run();
-        return json({ success: true, id: res.meta?.last_row_id, fecha_hora: ahoraEcuador() });
+        const id = res.meta?.last_row_id;
+        return json({ success: true, id, total, fecha_hora: ahoraEcuador(), seguimiento: id + "." + (await firmar(env, "pedido:" + id)).slice(0, 22) });
       }
 
       if (path.startsWith("/api/pedidos/") && method === "DELETE") {
@@ -220,6 +257,10 @@ export default {
           if (b.estado === "listo") {
             if (!PUEDE_COCINA.includes(user.rol)) return json({ error: "No tienes permiso para esto" }, 403);
             if (actual.estado !== "pendiente") return json({ error: "El pedido ya no está pendiente" }, 409);
+          } else if (b.estado === "pendiente") {
+            // Deshacer un "listo" marcado por error
+            if (!PUEDE_COCINA.includes(user.rol) && !PUEDE_COBRAR.includes(user.rol)) return json({ error: "No tienes permiso para esto" }, 403);
+            if (actual.estado !== "listo") return json({ error: "Este pedido ya no se puede devolver a cocina" }, 409);
           } else if (!PUEDE_COBRAR.includes(user.rol)) {
             return json({ error: "No tienes permiso para esto" }, 403);
           }
@@ -227,6 +268,12 @@ export default {
             if (actual.estado === "cobrado") return json({ error: "Este pedido ya fue cobrado" }, 409);
             if (actual.estado === "anulado") return json({ error: "Este pedido está anulado" }, 409);
             const metodo = METODOS.includes(b.metodo_pago) ? b.metodo_pago : "Efectivo";
+            // Los datos de factura también se pueden tomar al momento de cobrar
+            if (texto(b.fact_ruc, 20) && texto(b.fact_razon, 120)) {
+              await env.DB.prepare("UPDATE pedidos SET estado = 'cobrado', metodo_pago = ?, fact_ruc = ?, fact_razon = ?, fact_dir = ?, fact_phone = ?, fact_email = ? WHERE id = ?")
+                .bind(metodo, texto(b.fact_ruc, 20), texto(b.fact_razon, 120), texto(b.fact_dir, 160, "N/A"), texto(b.fact_phone, 30, "N/A"), texto(b.fact_email, 120, "N/A"), id).run();
+              return json({ success: true });
+            }
             await env.DB.prepare("UPDATE pedidos SET estado = 'cobrado', metodo_pago = ? WHERE id = ?").bind(metodo, id).run();
             return json({ success: true });
           }

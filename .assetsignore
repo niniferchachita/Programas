@@ -1,0 +1,11 @@
+.git
+.gitignore
+.assetsignore
+.wrangler
+__pycache__
+src
+main.py
+requirements.txt
+restaurante.db
+wrangler.toml
+*.bak

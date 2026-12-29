@@ -1,12 +1,12 @@
 {
-  "name": "New Haven POS",
+  "name": "New Haven",
   "short_name": "New Haven",
   "description": "Pedidos, cocina y caja del restaurante",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f1f5f9",
-  "theme_color": "#dc2626",
+  "background_color": "#FFB21A",
+  "theme_color": "#FFB21A",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
